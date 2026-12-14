@@ -14,13 +14,13 @@ concurrency:
 
 jobs:
   format:
-    name: Format (Dart 3.12 floor)
+    name: Format (Dart 3.14 floor)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: 3.12.0
+          sdk: 3.14.0
       - name: Resolve workspace
         run: dart pub get
       - name: Check formatting
@@ -38,6 +38,25 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
+      # Runner stock SQLite is below the 3.53.0 floor (ADR-0005):
+      # Linux builds 3.53.4 from the pinned amalgamation and exposes it
+      # via LD_LIBRARY_PATH; macOS uses Homebrew's sqlite, which the
+      # loader tries after the OS library.
+      - name: Provision qualifying SQLite (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl -fsSL -o sqlite.zip https://www.sqlite.org/2026/sqlite-amalgamation-3530400.zip
+          echo "1e71ddf93849c6a6ecf58b827c0692073d2dd7ee40196158068f7b29f422e87d  sqlite.zip" | sha256sum -c -
+          unzip -q sqlite.zip
+          src="$(find . -maxdepth 2 -name sqlite3.c -print -quit)"
+          cc -O2 -shared -fPIC -o libsqlite3.so.0 "$src" -lpthread -ldl
+          mkdir -p "$RUNNER_TEMP/sqlite-3.53.4"
+          cp libsqlite3.so.0 "$RUNNER_TEMP/sqlite-3.53.4/"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/sqlite-3.53.4${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - name: Provision qualifying SQLite (macOS)
+        if: runner.os == 'macOS'
+        run: brew install sqlite
       - name: Resolve workspace
         run: dart pub get
       - name: Analyze packages/efs

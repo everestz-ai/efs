@@ -3,8 +3,10 @@ description: >-
   EFS — an embeddable filesystem and persistent state store for AI agents, backed by a single SQLite file.
 version: 0.1.0
 
+homepage: https://github.com/everestz-ai/efs
+
 environment:
-  sdk: ^3.12.0
+  sdk: ^3.14.0
 
 workspace:
   - packages/efs
@@ -12,10 +14,12 @@ workspace:
 
 dev_dependencies:
   melos: ^8.11.0
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0
 
 melos:
   command:
     bootstrap:
       environment:
-        sdk: ^3.12.0
+        sdk: ^3.14.0
+dependencies:
+  efs: ^0.1.0

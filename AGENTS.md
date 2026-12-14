@@ -54,7 +54,7 @@ Reference (audit pinned at `0a014ebd4918615baff589ed17486e557e7c6a23`):
   `busy` (covers same-process, alias, and cross-process cases).
 - Dependencies are trimmed to named uses: core = `ffi`,
   `crypto`, `path`; CLI = `args`, `path`, `efs`. SDK floor is Dart
-  **3.12** (min + current stable in CI).
+  **3.14** (min + current stable in CI).
 - Target structure is the monorepo layout in `ARCHITECTURE.md`. Migrate
   toward it incrementally; don't prematurely split packages or create later-phase dirs
   (`efs_native`, `sdk/typescript`, `native/`) before their phase.

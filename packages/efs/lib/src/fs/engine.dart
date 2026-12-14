@@ -2061,7 +2061,11 @@ final class FsEngine implements VirtualFileSystem {
         gid: update.gid,
         atimeUs: update.accessed?.toUtc().microsecondsSinceEpoch,
         mtimeUs: update.modified?.toUtc().microsecondsSinceEpoch,
-        ctimeUs: ctx.stampUs,
+        // ctime must strictly advance on every metadata change; coarse
+        // clock ticks can sample the same stamp for successive txns.
+        ctimeUs: ctx.stampUs > stat.changed.microsecondsSinceEpoch
+            ? ctx.stampUs
+            : stat.changed.microsecondsSinceEpoch + 1,
       );
       ctx.event(
         'fs.metadata',

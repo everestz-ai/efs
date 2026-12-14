@@ -8,7 +8,7 @@ version: 0.1.0
 resolution: workspace
 
 environment:
-  sdk: ^3.12.0
+  sdk: ^3.14.0
 
 # Dependency policy (plan §13): every direct dependency has a named use.
 #   ffi     — memory allocation and UTF-8 conversion for system SQLite.
@@ -24,6 +24,5 @@ dependencies:
 
 dev_dependencies:
   ffigen: 23.0.0
-  lints: ^6.0.0
   sqlite3: ^3.9.3 # Independent fixture and interoperability reader.
   test: ^1.34.0
