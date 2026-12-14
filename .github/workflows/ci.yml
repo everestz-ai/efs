@@ -3,7 +3,11 @@ name: CI
 on:
   push:
     branches: [master]
+    paths:
+      - 'packages/**'
   pull_request:
+    paths:
+      - 'packages/**'
 
 permissions:
   contents: read
