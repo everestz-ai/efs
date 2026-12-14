@@ -27,11 +27,10 @@ os=$(uname -s)
 arch=$(uname -m)
 case "$os-$arch" in
   Darwin-arm64)   asset='efs-macos-arm64' ;;
-  Darwin-x86_64)  asset='efs-macos-x64' ;;
   Linux-x86_64)   asset='efs-linux-x64' ;;
   Linux-aarch64|Linux-arm64) asset='efs-linux-arm64' ;;
   *)
-    echo "error: efs provides binaries for macOS/Linux x64/arm64 only (detected: $os/$arch)." >&2
+    echo "error: efs provides binaries for macOS (Apple Silicon), Linux x64/arm64, and Windows x64 only (detected: $os/$arch)." >&2
     echo 'On Windows use install.ps1; to build from source see the README.' >&2
     exit 1
     ;;

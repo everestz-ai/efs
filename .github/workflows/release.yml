@@ -6,11 +6,8 @@ name: Release
 # tool/verify_executable.dart, and publishes it (plus checksums.txt)
 # as GitHub Release assets consumed by install.ps1 / install.sh.
 #
-# NOTE: macOS lanes are omitted from v0.1.0 — macos-13 (Intel) is retired
-# and macos-latest jobs sat queued without starting, which blocked the
-# whole release (publish needs every build lane). Re-add efs-macos-arm64
-# (macos-latest) and efs-macos-x64 when a macOS runner is available;
-# install.sh already maps those asset names.
+# NOTE: macOS targets Apple Silicon only (macos-latest -> efs-macos-arm64).
+# Intel macOS is not targeted: the macos-13 runner label is retired.
 
 on:
   push:
@@ -29,6 +26,8 @@ jobs:
         include:
           - runner: windows-latest
             asset: efs-windows-x64.exe
+          - runner: macos-latest
+            asset: efs-macos-arm64
           - runner: ubuntu-latest
             asset: efs-linux-x64
           - runner: ubuntu-24.04-arm
