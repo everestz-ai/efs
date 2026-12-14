@@ -47,7 +47,7 @@ const _agentfs = 'agentfs';
 /// Incremental SHA-256 over the `crypto` package's chunked sink API
 /// (there is no public incremental hasher class in crypto 3.0.x).
 final class Sha256Accum {
-  Sha256Accum() {
+  new() {
     _sink = sha256.startChunkedConversion(_capture);
   }
 
@@ -84,7 +84,7 @@ const _fixedTs = 1700000000;
 // ---------------------------------------------------------------------------
 
 final class BenchConfig {
-  const BenchConfig({
+  const new({
     required this.efsExe,
     required this.agentExe,
     required this.resultsDir,
@@ -233,7 +233,7 @@ BenchConfig parseArgs(List<String> args) {
 // ---------------------------------------------------------------------------
 
 final class RawRun {
-  const RawRun({
+  const new({
     required this.wallUs,
     required this.exitCode,
     required this.stdoutBytes,
@@ -253,7 +253,7 @@ final class RawRun {
 }
 
 final class Recorder {
-  Recorder(this._sink);
+  new(this._sink);
 
   final IOSink _sink;
   final List<Map<String, Object?>> records = <Map<String, Object?>>[];
@@ -286,7 +286,7 @@ final class Recorder {
 }
 
 final class Invoker {
-  Invoker(this.config, this.recorder);
+  new(this.config, this.recorder);
 
   final BenchConfig config;
   final Recorder recorder;
@@ -420,7 +420,7 @@ List<int> patternChunk(int chunkIndex, int length) {
 }
 
 final class SqlSeeder {
-  factory SqlSeeder.open(String dbPath) {
+  factory open(String dbPath) {
     final db = sqlite3.open(dbPath);
     db.execute('BEGIN');
     return SqlSeeder._(
@@ -442,7 +442,7 @@ final class SqlSeeder {
     );
   }
 
-  SqlSeeder._(this._db, this._insInode, this._insDentry, this._insData);
+  new _(this._db, this._insInode, this._insDentry, this._insData);
 
   final Database _db;
   final PreparedStatement _insInode;
@@ -549,7 +549,7 @@ int dirNlink(String side, int directSubdirs) =>
 // ---------------------------------------------------------------------------
 
 final class BenchDriver {
-  BenchDriver(this.config, this.invoker, this.recorder);
+  new(this.config, this.invoker, this.recorder);
 
   final BenchConfig config;
   final Invoker invoker;

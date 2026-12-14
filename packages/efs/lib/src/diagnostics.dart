@@ -33,5 +33,7 @@ enum DiagnosticLevel {
 ///
 /// Implementations must be cheap and must not throw; the Phase 2 actor
 /// isolates hosts from faulty callbacks by guarding invocation.
-typedef EfsDiagnosticsCallback =
-    void Function(DiagnosticLevel level, String message);
+typedef EfsDiagnosticsCallback = void Function(
+  DiagnosticLevel level,
+  String message,
+);

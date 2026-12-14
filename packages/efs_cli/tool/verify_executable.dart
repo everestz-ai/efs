@@ -50,17 +50,15 @@ Future<void> main() async {
 }
 
 Future<void> _checkRuntimeDependencies() async {
-  final deps =
-      jsonDecode(
-            await _run(Platform.resolvedExecutable, ['pub', 'deps', '--json']),
-          )
-          as Map<String, dynamic>;
+  final deps = jsonDecode(
+    await _run(Platform.resolvedExecutable, ['pub', 'deps', '--json']),
+  ) as Map<String, dynamic>;
   final configUri = Platform.script.resolve(
     '../../../.dart_tool/package_config.json',
   );
-  final config =
-      jsonDecode(await File.fromUri(configUri).readAsString())
-          as Map<String, dynamic>;
+  final config = jsonDecode(
+    await File.fromUri(configUri).readAsString(),
+  ) as Map<String, dynamic>;
   final directories = {
     for (final package
         in (config['packages'] as List).cast<Map<String, dynamic>>())
