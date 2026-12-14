@@ -7,7 +7,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/master/install.sh | sh
 #
 # Downloads the prebuilt efs binary for this OS/arch from the GitHub
-# Release, verifies its SHA-256 against the release checksums.txt,
+# Release, verifies its SHA-256 against the release <asset>.sha256,
 # installs it to ~/.local/bin, adds that folder to PATH via your shell
 # rc file, and smoke-tests the result. Re-running upgrades efs.
 #
@@ -15,7 +15,7 @@
 #   EFS_VERSION            Release tag to install, e.g. "v0.1.0"
 #                          (default: latest release; leading "v" optional)
 #   EFS_INSTALL_DIR        Install folder (default: $HOME/.local/bin)
-#   EFS_DOWNLOAD_BASE_URL  Flat base URL serving <asset> + checksums.txt
+#   EFS_DOWNLOAD_BASE_URL  Flat base URL serving <asset> + <asset>.sha256
 #                          (default: GitHub Releases for everestz-ai/efs;
 #                          intended for mirrors and local testing)
 #   EFS_SKIP_PATH=1        Do not modify PATH or shell rc files
@@ -45,14 +45,12 @@ esac
 if [ -n "${EFS_DOWNLOAD_BASE_URL:-}" ]; then
   base=${EFS_DOWNLOAD_BASE_URL%/}
   asset_url="$base/$asset"
-  checksums_url="$base/checksums.txt"
 elif [ -n "$version" ]; then
   asset_url="https://github.com/$repo/releases/download/$version/$asset"
-  checksums_url="https://github.com/$repo/releases/download/$version/checksums.txt"
 else
   asset_url="https://github.com/$repo/releases/latest/download/$asset"
-  checksums_url="https://github.com/$repo/releases/latest/download/checksums.txt"
 fi
+checksums_url="$asset_url.sha256"
 
 install_dir=${EFS_INSTALL_DIR:-"$HOME/.local/bin"}
 mkdir -p "$install_dir"
@@ -81,7 +79,7 @@ download "$checksums_tmp" "$checksums_url"
 
 expected=$(awk -v a="$asset" '$2 == a || $2 == "*" a { print $1; exit }' "$checksums_tmp")
 if [ -z "$expected" ]; then
-  echo "error: checksums.txt contains no entry for $asset; refusing to install." >&2
+  echo "error: $asset.sha256 contains no entry for $asset; refusing to install." >&2
   exit 1
 fi
 if command -v sha256sum >/dev/null 2>&1; then

@@ -6,7 +6,7 @@
 #   irm https://raw.githubusercontent.com/everestz-ai/efs/master/install.ps1 | iex
 #
 # Downloads the prebuilt efs.exe from the GitHub Release, verifies its
-# SHA-256 against the release checksums.txt, installs it to
+# SHA-256 against the release efs-windows-x64.exe.sha256, installs it to
 # %LOCALAPPDATA%\Programs\Efs, adds that folder to the *user* PATH, and
 # smoke-tests the result. Re-running this script upgrades efs.
 #
@@ -14,7 +14,7 @@
 #   EFS_VERSION            Release tag to install, e.g. "v0.1.0"
 #                          (default: latest release; leading "v" optional)
 #   EFS_INSTALL_DIR        Install folder (default: %LOCALAPPDATA%\Programs\Efs)
-#   EFS_DOWNLOAD_BASE_URL  Flat base URL serving <asset> + checksums.txt
+#   EFS_DOWNLOAD_BASE_URL  Flat base URL serving <asset> + <asset>.sha256
 #                          (default: GitHub Releases for everestz-ai/efs;
 #                          intended for mirrors and local testing)
 #   EFS_SKIP_PATH=1        Do not modify PATH (user or current session)
@@ -43,14 +43,12 @@ function Invoke-EfsInstall {
     if ($env:EFS_DOWNLOAD_BASE_URL) {
         $base = $env:EFS_DOWNLOAD_BASE_URL.TrimEnd('/')
         $assetUrl = "$base/$asset"
-        $checksumsUrl = "$base/checksums.txt"
     } elseif ($version) {
         $assetUrl = "https://github.com/$repo/releases/download/$version/$asset"
-        $checksumsUrl = "https://github.com/$repo/releases/download/$version/checksums.txt"
     } else {
         $assetUrl = "https://github.com/$repo/releases/latest/download/$asset"
-        $checksumsUrl = "https://github.com/$repo/releases/latest/download/checksums.txt"
     }
+    $checksumsUrl = "$assetUrl.sha256"
 
     $installDir = $env:EFS_INSTALL_DIR
     if (-not $installDir) {
@@ -70,7 +68,7 @@ function Invoke-EfsInstall {
             Where-Object { $_ -match [regex]::Escape($asset) } |
             Select-Object -First 1
         if (-not $expectedLine) {
-            throw "checksums.txt contains no entry for $asset; refusing to install."
+            throw "$asset.sha256 contains no entry for $asset; refusing to install."
         }
         $expected = ($expectedLine -split '\s+')[0].ToLowerInvariant()
         $actual = (Get-FileHash -Path $tmp -Algorithm SHA256).Hash.ToLowerInvariant()

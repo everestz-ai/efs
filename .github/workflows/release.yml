@@ -3,8 +3,11 @@ name: Release
 # Cut a release by pushing the stable tag matching the pubspec version:
 #   git tag v0.1.0
 # Builds the standalone efs executable per OS/arch, smoke-tests it via
-# tool/verify_executable.dart, and publishes it (plus checksums.txt)
-# as GitHub Release assets consumed by install.ps1 / install.sh.
+# tool/verify_executable.dart, and publishes it (plus a per-asset
+# .sha256 file) as GitHub Release assets consumed by install.ps1 /
+# install.sh. Each lane publishes independently: a queued macOS runner
+# (capacity constraints, jobs may not be acquired for 15+ min) must never
+# block the Windows/Linux assets.
 #
 # NOTE: macOS targets Apple Silicon only (macos-latest -> efs-macos-arm64).
 # Intel macOS is not targeted: the macos-13 runner label is retired.
@@ -20,6 +23,8 @@ jobs:
   build:
     name: Build ${{ matrix.asset }}
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -86,35 +91,11 @@ jobs:
       - name: Checksum
         shell: bash
         run: sha256sum "$ASSET" > "$ASSET.sha256"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.asset }}
-          path: |
-            ${{ matrix.asset }}
-            ${{ matrix.asset }}.sha256
-          if-no-files-found: error
-
-  publish:
-    name: Publish GitHub Release
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: assets
-          merge-multiple: true
-      - name: Combine checksums
-        shell: bash
-        run: |
-          cd assets
-          cat -- *.sha256 | sort -k2 > checksums.txt
-          rm -- *.sha256
-          ls -l
-          cat checksums.txt
-      - uses: softprops/action-gh-release@v2
+      - name: Publish asset to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: efs ${{ github.ref_name }}
-          files: assets/*
+          files: |
+            ${{ matrix.asset }}
+            ${{ matrix.asset }}.sha256

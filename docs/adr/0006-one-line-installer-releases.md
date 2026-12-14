@@ -15,9 +15,11 @@ curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/master/install.sh |
 The scripts (repo root) download a prebuilt standalone executable from a
 GitHub Release — stable asset names (`efs-windows-x64.exe`,
 `efs-linux-x64`, `efs-linux-arm64`, `efs-macos-arm64`; macOS targets
-Apple Silicon only, Intel macOS is not built)
-plus a combined `checksums.txt` (SHA-256) — verify the digest before
-installing, and fail closed on mismatch. Stable names let the installers
+Apple Silicon only, Intel macOS is not built), each with a per-asset
+`<asset>.sha256` published by its own lane — lanes publish independently
+so a queued macOS runner (capacity constraints) can never block the
+other assets. Installers verify the digest before installing, and fail
+closed on mismatch. Stable names let the installers
 address both `releases/latest/download/<asset>` and a pinned
 `releases/download/v<version>/<asset>` without the GitHub API.
 
