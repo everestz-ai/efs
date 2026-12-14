@@ -6,4 +6,4 @@
 library;
 
 /// Current efs version (without the `efs ` prefix used in `--version`).
-const String efsVersion = '0.1.0';
+const String efsVersion = '0.1.1';

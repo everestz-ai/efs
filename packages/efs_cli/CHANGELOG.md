@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-15
+
+- Version bump to match `efs` 0.1.1 (lockstep versioning). No CLI
+  behavior changes; internal comment cleanup only.
+
 ## 0.1.0 - 2026-12-14
 
 - Snapshot group (Phase 8b/8c): `snapshot create|list|restore`,

@@ -395,7 +395,7 @@ single-file format.
 - **Fixture-gated interop.** Upstream-SDK-dialect export and upstream
   overlay flattening on import are refused until their fixtures are
   qualified against the pinned upstream SDKs.
-- **Pre-1.0.** The package is at `0.1.0`; minor versions may break
+- **Pre-1.0.** The package is at `0.1.1`; minor versions may break
   Dart APIs, while portable-format changes always ship migrations
   and fixtures.
 

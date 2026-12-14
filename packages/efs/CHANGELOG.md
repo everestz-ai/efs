@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-15
+
+- Internal: project cleanup
+
 ## 0.1.0 - 2026-12-14
 
 - COW branching (Phase 9, ADR-0004): schema v2 adds `efs_branch` +

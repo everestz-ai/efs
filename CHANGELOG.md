@@ -6,6 +6,14 @@ may break APIs; portable-format changes always ship migrations + fixtures).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
+### Changed
+
+- `efs` republished as 0.1.1 (lockstep bump across workspace, core,
+  and CLI pubspecs) with an expanded README and internal comment
+  cleanup. No API, format, or behavior changes.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

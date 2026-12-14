@@ -323,7 +323,7 @@ currently exit 78 as planned stubs.
 - **Fixture-gated interop.** Upstream-SDK-dialect export and overlay
   flattening on import refuse until qualified against pinned
   upstream SDK fixtures.
-- **Pre-1.0 (0.1.0).** Minor versions may break Dart APIs;
+- **Pre-1.0 (0.1.1).** Minor versions may break Dart APIs;
   portable-format changes always ship migrations and fixtures.
   Performance claims are made only through the gated
   `benchmarks/` harness, never assumed.

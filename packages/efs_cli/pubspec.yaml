@@ -2,7 +2,7 @@ name: efs_cli
 description: >-
   Command-line interface for Efs workspaces: virtual filesystem, KV
   store, audit timeline, snapshots, and spec-0.4 import/export.
-version: 0.1.0
+version: 0.1.1
 homepage: https://github.com/everestz-ai/efs
 repository: https://github.com/everestz-ai/efs
 resolution: workspace
@@ -27,7 +27,7 @@ executables:
 
 dependencies:
   args: ^2.7.0
-  efs: ^0.1.0
+  efs: ^0.1.1
   path: ^1.9.1
 
 dev_dependencies:
