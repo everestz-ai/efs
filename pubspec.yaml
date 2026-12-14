@@ -1,6 +1,6 @@
 name: efs_workspace
 description: >-
-  Efs — an embeddable filesystem and persistent state store for AI agents, backed by a single SQLite file.
+  EFS — an embeddable filesystem and persistent state store for AI agents, backed by a single SQLite file.
 version: 0.1.0
 
 environment:
