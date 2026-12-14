@@ -5,11 +5,12 @@ a POSIX-inspired virtual filesystem, KV store, and tool-call audit
 trail in **one portable SQLite file**, with atomic cross-service
 transactions, snapshots/restore, and workspace branching.
 Written in Dart over stock SQLite; framework-, model-, and
-cloud-agnostic; usable offline.
+cloud-agnostic; usable offline; **no Flutter required** for the core
+SDK or CLI.
 
-Efs keeps the upstream filesystem table shapes as its portable
-interchange format and adds stronger runtime contracts via
-`efs_*` extension tables. It is not a clone.
+Efs preserves the upstream FS Specification v0.4 shapes as its portable
+interchange profile (`spec-0.4`) and adds stronger, better-specified
+runtime contracts via `efs_*` extension tables. It is not a clone.
 See [`SPEC.md`](SPEC.md) (normative contract),
 [`ARCHITECTURE.md`](ARCHITECTURE.md) (design),
 [`docs/adr/`](docs/adr/README.md) (decisions), and
