@@ -1,0 +1,104 @@
+name: Release
+
+# Cut a release by pushing the stable tag matching the pubspec version:
+#   git tag v0.1.0
+# Builds the standalone efs executable per OS/arch, smoke-tests it via
+# tool/verify_executable.dart, and publishes it (plus checksums.txt)
+# as GitHub Release assets consumed by install.ps1 / install.sh.
+#
+# NOTE: confirm the macos-13 (Intel) runner label still exists at deploy
+# time; if retired, drop the efs-macos-x64 lane until an Intel-capable
+# runner is available again.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.asset }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            asset: efs-windows-x64.exe
+          - runner: macos-latest
+            asset: efs-macos-arm64
+          - runner: macos-13
+            asset: efs-macos-x64
+          - runner: ubuntu-latest
+            asset: efs-linux-x64
+          - runner: ubuntu-24.04-arm
+            asset: efs-linux-arm64
+    env:
+      ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Resolve workspace
+        run: dart pub get
+      - name: Assert tag matches pubspec version
+        shell: bash
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          pubspec_version="$(grep -E '^version:' packages/efs_cli/pubspec.yaml | awk '{print $2}')"
+          echo "tag=$tag_version pubspec=$pubspec_version"
+          test "$tag_version" = "$pubspec_version"
+      - name: Analyze and test packages/efs
+        working-directory: packages/efs
+        run: |
+          dart analyze
+          dart test
+      - name: Analyze and test packages/efs_cli
+        working-directory: packages/efs_cli
+        run: |
+          dart analyze
+          dart test
+      - name: Standalone executable smoke test
+        working-directory: packages/efs_cli
+        run: dart run tool/verify_executable.dart
+      - name: Compile standalone executable
+        shell: bash
+        run: dart compile exe packages/efs_cli/bin/efs.dart -o "$ASSET"
+      - name: Checksum
+        shell: bash
+        run: sha256sum "$ASSET" > "$ASSET.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: |
+            ${{ matrix.asset }}
+            ${{ matrix.asset }}.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Combine checksums
+        shell: bash
+        run: |
+          cd assets
+          cat -- *.sha256 | sort -k2 > checksums.txt
+          rm -- *.sha256
+          ls -l
+          cat checksums.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: efs ${{ github.ref_name }}
+          files: assets/*

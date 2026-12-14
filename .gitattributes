@@ -1,0 +1,5 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+# The unix installer must keep LF endings even on Windows clones
+# (CRLF corrupts shell tokens and breaks the script under sh).
+install.sh text eol=lf

@@ -1,0 +1,22 @@
+name: efs_cli
+description: >-
+  Command-line interface for Efs workspaces (init/inspect are implemented;
+  later-phase commands are registered as explicit planned stubs that exit
+  with the documented unsupported code until their phase lands).
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.12.0
+
+executables:
+  efs:
+
+dependencies:
+  args: ^2.7.0
+  efs: ^0.1.0
+  path: ^1.9.1
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.34.0

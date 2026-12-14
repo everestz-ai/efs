@@ -1,0 +1,4 @@
+# Benchmark outputs and the standalone package's resolution artifacts.
+results/
+.dart_tool/
+pubspec.lock

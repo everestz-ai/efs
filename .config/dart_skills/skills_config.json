@@ -1,0 +1,138 @@
+{
+  "version": 2,
+  "installations": {
+    "generic": {
+      "https://github.com/dart-lang/skills.git": {
+        "skills": [
+          {
+            "name": "dart-add-unit-test",
+            "installedAt": "2026-12-14T13:02:09.395128Z",
+            "contentHash": "XHNozO7SJFfNpQ1cae9fCQ==",
+            "path": "skills/dart-add-unit-test"
+          },
+          {
+            "name": "dart-build-cli-app",
+            "installedAt": "2026-12-14T13:02:09.409158Z",
+            "contentHash": "EMBH7wYEz+eWR4vh4ruw7A==",
+            "path": "skills/dart-build-cli-app"
+          },
+          {
+            "name": "dart-collect-coverage",
+            "installedAt": "2026-12-14T13:02:09.412169Z",
+            "contentHash": "VMGcWlDBsBWj+q6Ih6NJQQ==",
+            "path": "skills/dart-collect-coverage"
+          },
+          {
+            "name": "dart-fix-runtime-errors",
+            "installedAt": "2026-12-14T13:02:09.413670Z",
+            "contentHash": "0IJ+tQjd9/XXGwrw3m2J6w==",
+            "path": "skills/dart-fix-runtime-errors"
+          },
+          {
+            "name": "dart-generate-test-mocks",
+            "installedAt": "2026-12-14T13:02:09.415171Z",
+            "contentHash": "S+m9MdUQEcBA40SbOTpadg==",
+            "path": "skills/dart-generate-test-mocks"
+          },
+          {
+            "name": "dart-migrate-to-checks-package",
+            "installedAt": "2026-12-14T13:02:09.426687Z",
+            "contentHash": "5jrFBhVx6FcunQSsvCCEJA==",
+            "path": "skills/dart-migrate-to-checks-package"
+          },
+          {
+            "name": "dart-resolve-package-conflicts",
+            "installedAt": "2026-12-14T13:02:09.428192Z",
+            "contentHash": "lsfL9X9SPdcJmCWU6GQIqA==",
+            "path": "skills/dart-resolve-package-conflicts"
+          },
+          {
+            "name": "dart-run-static-analysis",
+            "installedAt": "2026-12-14T13:02:09.431215Z",
+            "contentHash": "Jzq+zgkBoFTPomEmXcg1UA==",
+            "path": "skills/dart-run-static-analysis"
+          },
+          {
+            "name": "dart-setup-ffi-assets",
+            "installedAt": "2026-12-14T13:02:09.442739Z",
+            "contentHash": "7wXeTRVpUG1HbSKxHF4FFA==",
+            "path": "skills/dart-setup-ffi-assets"
+          },
+          {
+            "name": "dart-use-doc-examples",
+            "installedAt": "2026-12-14T13:02:09.444738Z",
+            "contentHash": "ems/taGt8TDpiZzuON2ytA==",
+            "path": "skills/dart-use-doc-examples"
+          },
+          {
+            "name": "dart-use-ffigen",
+            "installedAt": "2026-12-14T13:02:09.454268Z",
+            "contentHash": "SKVEdcI+ptDLQjCSY7Mhng==",
+            "path": "skills/dart-use-ffigen"
+          },
+          {
+            "name": "dart-use-path-package",
+            "installedAt": "2026-12-14T13:02:09.465284Z",
+            "contentHash": "IGgnMXlnxl9sPdeh+fprFw==",
+            "path": "skills/dart-use-path-package"
+          },
+          {
+            "name": "dart-use-pattern-matching",
+            "installedAt": "2026-12-14T13:02:09.476814Z",
+            "contentHash": "YU5QKTYoW2jUoE52Ro2eMw==",
+            "path": "skills/dart-use-pattern-matching"
+          },
+          {
+            "name": "dart-use-primary-constructors",
+            "installedAt": "2026-12-14T13:02:09.491382Z",
+            "contentHash": "8C6ICoQfqtLsXY5QVaIigg==",
+            "path": "skills/dart-use-primary-constructors"
+          },
+          {
+            "name": "dart-write-documentation",
+            "installedAt": "2026-12-14T13:02:09.494382Z",
+            "contentHash": "MZrDcWJ34YJ4jhZGFDMcuQ==",
+            "path": "skills/dart-write-documentation"
+          }
+        ]
+      },
+      "package:melos": {
+        "skills": [
+          {
+            "name": "melos-commands",
+            "installedAt": "2026-12-14T13:02:09.371598Z",
+            "contentHash": "CVoHy3zFiO5wzr7E0SnXIg==",
+            "path": "skills/melos-commands"
+          },
+          {
+            "name": "melos-migration",
+            "installedAt": "2026-12-14T13:02:09.373597Z",
+            "contentHash": "UxnNCQsRDC9Ev3I+JzuPsQ==",
+            "path": "skills/melos-migration"
+          },
+          {
+            "name": "melos-scripts",
+            "installedAt": "2026-12-14T13:02:09.381612Z",
+            "contentHash": "mF56nNT/zCyLq+xCdcGgrg==",
+            "path": "skills/melos-scripts"
+          },
+          {
+            "name": "melos-versioning",
+            "installedAt": "2026-12-14T13:02:09.387613Z",
+            "contentHash": "TW7r6ixJnRgTI5Cphuea5Q==",
+            "path": "skills/melos-versioning"
+          },
+          {
+            "name": "melos-workspace-setup",
+            "installedAt": "2026-12-14T13:02:09.389116Z",
+            "contentHash": "u6/eaBpA3uhcEkp60DuHqQ==",
+            "path": "skills/melos-workspace-setup"
+          }
+        ]
+      }
+    }
+  },
+  "suggestedRepos": [
+    "https://github.com/dart-lang/skills.git"
+  ]
+}

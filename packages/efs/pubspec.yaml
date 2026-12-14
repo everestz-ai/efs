@@ -1,0 +1,29 @@
+name: efs
+description: >-
+  Embeddable filesystem and persistent agent state over SQLite:
+  POSIX-inspired virtual filesystem, KV store, and tool-call audit in one
+  portable file. Desktop Tier 1 (Linux/macOS/Windows); interoperates with
+  the upstream FS Specification v0.4 portable profile.
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.12.0
+
+# Dependency policy (plan §13): every direct dependency has a named use.
+#   ffi     — memory allocation and UTF-8 conversion for system SQLite.
+#   crypto  — SHA-256 digests (migration checksums, snapshot/export).
+#   path    — host paths only (bare-mode DB location, repository dirs);
+#             never used for virtual-path resolution.
+# Deliberately NOT adopted yet: sqlite_async (benchmark candidate, plan
+# §15 selection gate), Pigeon (Phase 11 Flutter adapter only).
+dependencies:
+  crypto: ^3.0.8
+  ffi: ^2.2.0
+  path: ^1.9.1
+
+dev_dependencies:
+  ffigen: 23.0.0
+  lints: ^6.0.0
+  sqlite3: ^3.9.3 # Independent fixture and interoperability reader.
+  test: ^1.34.0
