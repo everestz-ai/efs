@@ -5,11 +5,11 @@
 End users install the desktop CLI with one line per platform family:
 
 ```powershell
-irm https://raw.githubusercontent.com/everestz-ai/efs/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/everestz-ai/efs/master/install.ps1 | iex
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/master/install.sh | sh
 ```
 
 The scripts (repo root) download a prebuilt standalone executable from a
@@ -46,7 +46,7 @@ executable smoke on desktop lanes.
   (≥ 3.53.0, ADR-0005) loads. SQLite is **not** bundled.
 - Re-running an installer upgrades in place; uninstalling is deleting the
   install folder and its PATH entry (documented in the README).
-- The `main`-branch script URLs are mutable; the README recommends the
+- The `master`-branch script URLs are mutable; the README recommends the
   tag-pinned raw URLs for reproducibility.
 
 ## Alternatives

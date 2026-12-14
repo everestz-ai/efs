@@ -3,7 +3,7 @@
 #
 # efs one-line installer for Windows (x64), per-user, no admin required.
 #
-#   irm https://raw.githubusercontent.com/everestz-ai/efs/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/everestz-ai/efs/master/install.ps1 | iex
 #
 # Downloads the prebuilt efs.exe from the GitHub Release, verifies its
 # SHA-256 against the release checksums.txt, installs it to

@@ -4,7 +4,7 @@
 #
 # efs one-line installer for macOS/Linux, per-user, no sudo required.
 #
-#   curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/master/install.sh | sh
 #
 # Downloads the prebuilt efs binary for this OS/arch from the GitHub
 # Release, verifies its SHA-256 against the release checksums.txt,

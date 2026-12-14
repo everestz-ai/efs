@@ -19,6 +19,39 @@ See [`SPEC.md`](SPEC.md) (normative contract),
 **Platforms:** desktop Tier 1 — Linux x64/arm64, macOS arm64/x64,
 Windows x64. Android/iOS/Web are out of scope and unsupported.
 
+## Install
+
+Install the CLI with one line. No Dart, git, or admin rights are needed;
+the installer downloads the prebuilt executable for your OS/architecture
+from the GitHub Release, verifies its SHA-256 checksum, installs it
+per-user, and puts it on your PATH. Open a **new terminal** afterwards,
+then run `efs --version`.
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/everestz-ai/efs/master/install.ps1 | iex
+```
+
+macOS/Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/master/install.sh | sh
+```
+
+Pin a specific version by using the tag URL (Windows:
+`https://raw.githubusercontent.com/everestz-ai/efs/v0.1.0/install.ps1`),
+or set `EFS_VERSION=v0.1.0` before running the unix installer. Re-running
+an installer upgrades in place. Database commands load SQLite 3.53.0+ from
+the host library (see below); the installers smoke-test this for you.
+
+Uninstall: delete `%LOCALAPPDATA%\Programs\Efs` (Windows) or
+`~/.local/bin/efs` (unix) and remove that folder's PATH entry (the
+`# efs installer` block in your shell rc file on unix).
+
+See [ADR-0006](docs/adr/0006-one-line-installer-releases.md) for the
+distribution design. To build from source instead, continue below.
+
 ## Build the desktop CLI
 
 From the repository root, run `dart pub get`, then
@@ -29,7 +62,7 @@ SQLite **3.53.0 or newer** from the host: Windows uses System32's
 macOS tries the OS library and then SQLite installed by Homebrew at its
 standard prefix. Update the host library if Efs reports an older build.
 See [ADR-0005](docs/adr/0005-system-sqlite-ffi.md) for platform
-qualification status.ok
+qualification status.
 
 To check the release dependency graph, compile, and smoke-test the
 executable, run `dart run tool/verify_executable.dart` in `packages/efs_cli`
