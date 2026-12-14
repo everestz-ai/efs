@@ -8,14 +8,6 @@ Written in Dart over stock SQLite; framework-, model-, and
 cloud-agnostic; usable offline; **no Flutter required** for the core
 SDK or CLI.
 
-Efs preserves the upstream FS Specification v0.4 shapes as its portable
-interchange profile (`spec-0.4`) and adds stronger, better-specified
-runtime contracts via `efs_*` extension tables. It is not a clone.
-See [`SPEC.md`](SPEC.md) (normative contract),
-[`ARCHITECTURE.md`](ARCHITECTURE.md) (design),
-[`docs/adr/`](docs/adr/README.md) (decisions), and
-[`roadmap.md`](roadmap.md) (future work).
-
 **Platforms:** desktop Tier 1 — Linux x64/arm64, macOS arm64/x64,
 Windows x64. Android/iOS/Web are out of scope and unsupported.
 
