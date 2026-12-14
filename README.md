@@ -21,10 +21,7 @@ Windows x64. Android/iOS/Web are out of scope and unsupported.
 
 ## Install
 
-Install the CLI with one line. No Dart, git, or admin rights are needed;
-the installer downloads the prebuilt executable for your OS/architecture
-from the GitHub Release, verifies its SHA-256 checksum, installs it
-per-user, and puts it on your PATH. Open a **new terminal** afterwards,
+Install the CLI with one line. Open a **new terminal** afterwards,
 then run `efs --version`.
 
 Windows (PowerShell):
