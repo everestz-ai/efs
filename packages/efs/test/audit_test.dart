@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:efs/efs.dart';
+import 'package:efs/src/db/system_database.dart' as system_sqlite;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
@@ -208,11 +209,20 @@ void main() {
         final callId = await ws.audit.beginCall(runId, name: 'clock.skew');
 
         // Simulate the wall clock jumping backwards after beginCall.
-        final raw = sqlite3.open(dbPath);
-        raw.execute(
-          'UPDATE efs_call SET started_us = started_us + 3600000000',
+        // Use the engine's SQLite library while Efs owns the live WAL.
+        final writer = system_sqlite.Database.open(
+          dbPath,
+          mode: system_sqlite.OpenMode.readWrite,
         );
-        raw.close();
+        try {
+          writer.execute(
+            'UPDATE efs_call SET started_us = started_us + 3600000000 '
+            'WHERE id = ?',
+            [callId],
+          );
+        } finally {
+          writer.close();
+        }
 
         await ws.audit.finishCall(
           callId,
@@ -220,17 +230,18 @@ void main() {
           result: 1,
           elapsed: const Duration(seconds: 5),
         );
+        await efs.close();
 
-        final raw2 = sqlite3.open(dbPath);
-        addTearDown(raw2.close);
-        final row = raw2.select('SELECT * FROM tool_calls').single;
+        final raw = sqlite3.open(dbPath);
+        addTearDown(raw.close);
+        final row = raw.select('SELECT * FROM tool_calls').single;
         expect(
           row['completed_at'],
           row['started_at'],
           reason: 'completion clamped to start',
         );
         expect(row['duration_ms'], 0);
-        final end = raw2.select('SELECT elapsed_us FROM efs_call_end').single;
+        final end = raw.select('SELECT elapsed_us FROM efs_call_end').single;
         expect(
           end['elapsed_us'],
           5000000,
