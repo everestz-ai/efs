@@ -204,7 +204,7 @@ final class TimelinePage {
 /// Run/call lifecycle and timeline surface.
 abstract interface class ToolAudit {
   /// Commits a run-start record *before* dispatch and returns its id.
-  /// [ownerId] defaults to the workspace owner identity.
+  /// The owner id defaults to the workspace owner identity.
   Future<String> beginRun({
     required String agentId,
     required String sessionId,

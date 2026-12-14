@@ -33,7 +33,7 @@ const int defaultFileMode = 420;
 const int defaultDirectoryMode = 493;
 
 /// Hard cap for `VirtualFileSystem.readFile` unless the caller passes a
-/// smaller (or explicitly larger, bounded) [maxBytes]. Streaming via
+/// smaller (or explicitly larger, bounded) `maxBytes`. Streaming via
 /// `openRead` is the unbounded-size path (plan §4 bounded-everything).
 const int maxReadFileBytes = 16 * 1024 * 1024;
 

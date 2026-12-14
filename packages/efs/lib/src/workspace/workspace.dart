@@ -210,7 +210,7 @@ final class KvVersionPrecondition extends BatchPrecondition {
 ///
 /// Commands apply in list order in the batch transaction, after all
 /// [BatchPrecondition]s pass. The vocabulary is FS + KV + audit:
-/// filesystem and KV commands may carry a [callId] attributing their
+/// filesystem and KV commands may carry a `callId` attributing their
 /// change events (and `efs_audit_change` summaries) to an audit call
 /// begun earlier (standalone or in the same batch); audit commands
 /// drive the run/call lifecycle. Streaming/staged ops

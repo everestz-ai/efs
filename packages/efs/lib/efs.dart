@@ -10,15 +10,17 @@
 ///
 /// Everything under `lib/src/` is internal; this barrel is the only
 /// supported import surface for the core package. Desktop Tier 1 only
-/// (Linux/macOS/Windows) — Android/iOS/Web are out of scope.
+/// (Linux/macOS/Windows) — Android/iOS/Web are out of scope. A system
+/// SQLite 3.53.0+ library is required at runtime.
 ///
-/// Status: bare-mode open/bootstrap with single-owner fencing and
-/// startup sweep (Phase 2 slice), the filesystem engine with handles
-/// and bounded streaming (Phases 3-4), the KV/TTL/CAS, atomic-batch,
-/// and watch engines (Phase 5), and the audit lifecycle/timeline
-/// engine (Phase 6), doctor verification (Phase 7), and bare-mode
-/// snapshots (Phase 8a) are implemented; managed repository catalogs
-/// (Phase 8b) still report [EfsErrorCode.unsupported] until then.
+/// Implemented: bare-mode open/bootstrap with single-owner fencing and
+/// startup sweep, the filesystem engine with handles and bounded
+/// streaming, the KV/TTL/CAS, atomic-batch, and watch engines, the
+/// audit lifecycle/timeline engine, doctor verification, bare and
+/// managed snapshots/restore/fork/diff/gc with copy-on-write
+/// branching, and spec-0.4 export/import. Native mounts and OS
+/// sandboxing are not included; capabilities scope SDK operations
+/// only.
 library;
 
 export 'src/audit/audit.dart';

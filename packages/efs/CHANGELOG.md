@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-14
+
 - COW branching (Phase 9, ADR-0004): schema v2 adds `efs_branch` +
   `efs_content_ref` with transactional v1→v2 migration on writable
   open (read-only v1 refused). `checkout` forks build branches
@@ -31,8 +33,8 @@
   blocked). `Snapshots.restoreToFile` builds a new workspace file
   with snapshot FS/KV + current audit history, fresh epoch, reset
   event feed, and one `workspace.restore` event. Managed catalog
-  operations remain `unsupported` (Phase 8b). Pinned-backup semantics
-  were probe-verified against the bundled SQLite; Windows
+  operations are covered below (Phase 8b). Pinned-backup semantics
+  were probe-verified against the host SQLite library; Windows
   dir-sync durability remains best-effort (no host API) per §17 Q7.
 - `Workspace.doctor` verification (Phase 7): read-only quick/deep
   tiers — SQLite `quick_check`/`integrity_check` + `foreign_key_check`
@@ -91,11 +93,9 @@
   `efs_event` (post-commit hub + poll fallback, domain/prefix filters,
   `resyncRequired` for foreign/stale cursors, prompt unsubscribe).
 
-## 0.1.0
-
-- Initial scaffold release: public API contracts (`Efs`, `Workspace`,
-  fs/kv/audit/snapshot types, `EfsException`), spec-0.4 + `efs_*`
-  schema bootstrap/detection for bare-mode databases, virtual-path
-  validation, SQLite qualification probe (`tool/sqlite_probe.dart`),
-  and a runnable example. Subsystem engines are phase-gated
-  (`unsupported`) until Phases 3–8.
+- Foundation: public API contracts (`Efs`, `Workspace`, fs/kv/audit/
+  snapshot types, `EfsException`), spec-0.4 + `efs_*` schema
+  bootstrap/detection for bare-mode databases (detect-before-write,
+  never silently downgraded), virtual-path validation, SQLite
+  qualification probe (`tool/sqlite_probe.dart`), and a runnable
+  example.

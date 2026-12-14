@@ -6,6 +6,8 @@ may break APIs; portable-format changes always ship migrations + fixtures).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
 ### Added
 
 - One-line installers (`install.ps1` for Windows, `install.sh` for
@@ -93,7 +95,7 @@ may break APIs; portable-format changes always ship migrations + fixtures).
   executable `efs`, public types `Efs` / `EfsException`, managed tables
   `efs_*`. Replaces the `dart create` template package `afs`.
 - Pub-workspace monorepo: `packages/efs` (core) + `packages/efs_cli`
-  (CLI); Dart SDK floor `^3.12.0`.
+  (CLI); Dart SDK floor `^3.14.0`.
 - Core public API contracts: `Efs.open`, `Workspace` (fs/kv/audit/
   snapshots), `FileStat`/handles, KV + audit types, events/cursors,
   grants/options/batches, typed `EfsException` codes (incl. additive
@@ -101,7 +103,7 @@ may break APIs; portable-format changes always ship migrations + fixtures).
 - Bare-mode database bootstrap + detect-before-write: portable
   `spec-0.4` + managed `efs_*` schema in one transaction, root inode,
   WAL + durability pragmas, migration checksum (SHA-256). Portable-only
-  databases are refused pending Phase 8 validated import.
+  databases enter through validated import (Phase 8c, above).
 - Virtual-path lexical validation (`VirtualPath`): absolute, bytewise
   limits, no normalization (resolver semantics stay transactional).
 - CLI: `init` (no-overwrite) and `inspect` implemented for `--db`;
@@ -113,7 +115,7 @@ may break APIs; portable-format changes always ship migrations + fixtures).
 - Docs: `SPEC.md`, `ARCHITECTURE.md`, ADR-0001, phase-gated
   `benchmarks/` + `integration_tests/` + `docs/{protocol,formats,security}`
   placeholders, desktop-only CI workflow (Linux/macOS/Windows ×
-  Dart 3.12/stable).
+  Dart 3.14/stable).
 
 ### Removed
 
@@ -124,8 +126,8 @@ may break APIs; portable-format changes always ship migrations + fixtures).
 
 ### Known limitations (by design, current scope)
 
-- Connection lives on the caller's isolate; no writer-isolate actor
-  yet (Phase 2 proper). Ownership fencing is in place (see above).
-- Snapshot engines, managed repositories, import/export: phase-gated
-  `unsupported` (Phase 8). CLI filesystem/timeline commands remain
-  registered planned stubs (Phase 7 wiring). No sandbox/mount claims.
+- Desktop only (Linux/macOS/Windows); Android/iOS/Web unsupported.
+  A system SQLite 3.53.0+ library is required at runtime (ADR-0005).
+- `mount`/`unmount` remain planned stubs (exit 78, Phase 11); no OS
+  sandboxing claims. The connection lives on the caller's isolate;
+  single-owner fencing is in place (see above).

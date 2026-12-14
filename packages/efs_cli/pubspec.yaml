@@ -1,10 +1,23 @@
 name: efs_cli
 description: >-
-  Command-line interface for Efs workspaces (init/inspect are implemented;
-  later-phase commands are registered as explicit planned stubs that exit
-  with the documented unsupported code until their phase lands).
+  Command-line interface for Efs workspaces: virtual filesystem, KV
+  store, audit timeline, snapshots, and spec-0.4 import/export.
 version: 0.1.0
+homepage: https://github.com/everestz-ai/efs
+repository: https://github.com/everestz-ai/efs
 resolution: workspace
+
+platforms:
+  linux:
+  macos:
+  windows:
+
+topics:
+  - cli
+  - filesystem
+  - sqlite
+  - database
+  - agents
 
 environment:
   sdk: ^3.14.0

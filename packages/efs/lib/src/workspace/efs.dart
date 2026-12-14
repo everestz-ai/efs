@@ -12,9 +12,10 @@
 /// hub per opened database. The filesystem engine (Phases 3-4) in
 /// `src/fs/engine.dart` and the audit engine (Phase 6) in
 /// `src/audit/engine.dart` share the same connection and hub. The
-/// snapshot surface implements bare-mode capture/restore-to-file
-/// (Phase 8a, `src/snapshot/engine.dart`); managed catalog operations
-/// report `unsupported` until Phase 8b.
+/// snapshot surface implements bare-mode capture/restore-to-file and
+/// managed catalog operations (`src/snapshot/engine.dart`,
+/// `src/snapshot/repository.dart`), including copy-on-write checkout
+/// forks.
 library;
 
 import 'dart:io';
