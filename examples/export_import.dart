@@ -1,16 +1,15 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 // Repo-root examples intentionally import the workspace member
 // package; the root pubspec is a virtual workspace package.
 
-/// Example 3 — portable interchange: spec-0.4 export with loss
+/// Example 3 — portable interchange: portable export with loss
 /// gating, then validated-reconstruction import into a fresh
 /// managed workspace.
 ///
 /// Run from the repository root:
 ///
-///     dart run examples/export_import.dart
+/// dart run examples/export_import.dart
 ///
 /// Everything happens in a temp directory removed on exit.
 library;
@@ -47,7 +46,7 @@ Future<void> main() async {
   final importPath = '${dir.path}/imported.db';
   Efs? efs;
   try {
-    // --- Seed a workspace with portable + managed-only data ---------
+    // Seed a workspace with portable + managed-only data
     efs = await Efs.open(dbPath, const OpenOptions(create: true));
     final ws = _admin(efs);
     final payload = Uint8List.fromList(
@@ -68,7 +67,7 @@ Future<void> main() async {
     final pending = await ws.audit.beginCall(run, name: 'never.finished');
     check(pending.isNotEmpty, 'seeded pending audit call');
 
-    // --- Export refuses lossy projection without opt-in -------------
+    // Export refuses lossy projection without opt-in
     try {
       await ws.snapshots.exportToFile(exportPath);
       throw StateError('lossy export should have been refused');
@@ -105,7 +104,7 @@ Future<void> main() async {
     }
     await reopened.close();
 
-    // --- Import: validated reconstruction into a fresh workspace ----
+    // Import: validated reconstruction into a fresh workspace
     final (efs: imported, report: importReport) = await Efs.importDatabase(
       exportPath,
       importPath,

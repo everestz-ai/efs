@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// `Workspace.commit` engine (plan §8): preconditions first, then
+/// `Workspace.commit` engine: preconditions first, then
 /// commands in order, all in one writer transaction — any failure rolls
 /// back commands, revision bump, and events together.
 ///
@@ -919,7 +918,7 @@ final class BatchEngine {
     }
   }
 
-  // ---- receipts ---------------------------------------------------------
+  // receipts
 
   /// Returns the replayed result when a live receipt matches, deletes an
   /// expired receipt, and throws `conflict` on fingerprint mismatch.

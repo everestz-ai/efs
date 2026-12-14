@@ -1,12 +1,11 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:io';
 
 import 'package:efs_cli/efs_cli.dart';
 import 'package:test/test.dart';
 
-/// Plan §13 single-source versioning guard: the pubspecs are the
+/// Single-source versioning guard: the pubspecs are the
 /// source of truth; the compiled-in `efsVersion` must match both.
 void main() {
   String pubspecVersion(String path) {

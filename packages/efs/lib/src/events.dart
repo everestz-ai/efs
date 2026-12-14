@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Durable change-feed types (plan §5.2 `efs_event`, §7 watch contract).
+/// Durable change-feed types.
 ///
 /// Every observable mutation writes its `efs_event` rows inside the same
 /// SQLite transaction as the change itself, so subscribers waking after

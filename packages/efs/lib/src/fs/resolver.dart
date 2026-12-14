@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Component-at-a-time virtual path resolver (plan §4).
+/// Component-at-a-time virtual path resolver.
 ///
 /// The resolver runs *inside the using transaction* on a caller-supplied
 /// connection: symlink expansion happens before later components are
@@ -11,12 +10,12 @@
 /// walk:
 ///
 /// * [FsResolver.resolve] — existing entry, optionally following a final
-///   symlink, optionally returning a typed "missing final component"
-///   result for create-capable operations;
+/// symlink, optionally returning a typed "missing final component"
+/// result for create-capable operations;
 /// * [FsResolver.resolveEntry] — parent-resolution view for operations
-///   that act on the entry itself (unlink, rename, link, readlink):
-///   the final plain name is *not* expanded, and existence is reported
-///   rather than thrown.
+/// that act on the entry itself (unlink, rename, link, readlink):
+/// the final plain name is *not* expanded, and existence is reported
+/// rather than thrown.
 library;
 
 import 'dart:collection';
@@ -35,10 +34,10 @@ const int fileTypeSymlink = 0xA000; // 0120000
 const int fileTypeMask = 0xF000;
 
 /// Permission bits honored from caller-supplied modes (incl. setuid/sticky
-/// storage; enforcement policy is a separate concern, plan §4).
+/// storage; enforcement policy is a separate concern).
 const int permissionMask = 0x0FFF;
 
-/// Maximum symlink expansions per resolution (loop bound, plan §4).
+/// Maximum symlink expansions per resolution (loop bound).
 const int maxSymlinkExpansions = 40;
 
 /// [FileType] for a stored mode value.

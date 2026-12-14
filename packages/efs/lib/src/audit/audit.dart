@@ -1,23 +1,22 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Tool-call audit contracts (plan §7).
+/// Tool-call audit contracts.
 ///
 /// Execution lifecycle lives in the `efs_run`/`efs_call` extension tables
 /// (pending → terminal). Completed succeeded/failed calls are projected
 /// into the portable insert-only `tool_calls` table inside the terminal
-/// transaction so strict `spec-0.4` readers see exactly the rows the
+/// transaction so strict portable readers see exactly the rows the
 /// specification requires; the SDK `status` dialect is a separate named
-/// export profile (Phase 8), never written into managed databases.
+/// export profile, never written into managed databases.
 ///
 /// Payloads are redacted by trusted configuration *before* persistence.
 /// Audit rows are ordinary SQLite records — neither tamper-proof nor a
 /// reproduction of external effects.
 ///
-/// The Phase 6 engine (`src/audit/engine.dart`) implements this contract
+/// The engine in `src/audit/engine.dart` implements this contract
 /// directly on the managed connection. Redaction policy is trusted host
 /// configuration supplied via `OpenOptions.auditRedaction` — never
-/// agent-controlled input (decision frozen in ADR-0002).
+/// agent-controlled input.
 library;
 
 import 'dart:convert';
@@ -48,7 +47,7 @@ const Set<String> defaultRedactedAuditKeys = {
   'private_key',
 };
 
-/// Trusted redaction policy for audit payloads (plan §7/§12).
+/// Trusted redaction policy for audit payloads.
 ///
 /// Supplied by the host via `OpenOptions.auditRedaction` at open time —
 /// trusted configuration only, never agent input. Applied *before*
@@ -57,7 +56,6 @@ const Set<String> defaultRedactedAuditKeys = {
 /// Audit payloads are ordinary SQLite records: redaction limits casual
 /// secret retention, it does not make rows tamper-proof.
 final class AuditRedactionPolicy {
-  /// Creates a redaction policy.
   const AuditRedactionPolicy({
     this.redactedKeys = defaultRedactedAuditKeys,
     this.maxPayloadBytes = 16384,
@@ -140,7 +138,6 @@ enum TimelineKind {
 /// One row of the stable audit timeline, ordered by the common audit
 /// sequence (`efs_audit_order.seq`).
 final class TimelineEntry {
-  /// Creates a timeline entry.
   const TimelineEntry({
     required this.seq,
     required this.kind,

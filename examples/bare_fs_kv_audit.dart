@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 // Repo-root examples intentionally import the workspace member
 // package; the root pubspec is a virtual workspace package.
@@ -9,7 +8,7 @@
 ///
 /// Run from the repository root:
 ///
-///     dart run examples/bare_fs_kv_audit.dart
+/// dart run examples/bare_fs_kv_audit.dart
 ///
 /// Everything happens in a temp directory that is removed on exit.
 /// Every step is checked: a failed expectation throws and the
@@ -50,7 +49,7 @@ Future<void> main() async {
       'profile=${efs.info.profile} schema=${efs.info.schemaVersion}',
     );
 
-    // --- Filesystem: create, links, handle-pinned unlink ------------
+    // Filesystem: create, links, handle-pinned unlink
     await ws.fs.mkdir('/notes');
     await ws.fs.writeFile('/notes/hello.txt', utf8.encode('hello efs'));
     await ws.fs.symlink('/notes/hello.txt', '/notes/link.txt');
@@ -89,7 +88,7 @@ Future<void> main() async {
       'list /notes',
     );
 
-    // --- KV: CAS, binary namespace, TTL ------------------------------
+    // KV: CAS, binary namespace, TTL
     await ws.kv.set('agent:name', 'demo');
     final entry = (await ws.kv.get('agent:name'))!;
     final swapped = await ws.kv.compareAndSwap(
@@ -127,7 +126,7 @@ Future<void> main() async {
       'sweepExpired reaps the expired row (kv.expired event)',
     );
 
-    // --- Atomic batch: FS + KV + audit in one transaction ------------
+    // Atomic batch: FS + KV + audit in one transaction
     const batch = WriteBatch(
       commands: [
         AuditBeginRunCommand(id: 'run-ex1', agentId: 'demo', sessionId: 's1'),
@@ -162,7 +161,7 @@ Future<void> main() async {
       'batch file written atomically with its audit terminal',
     );
 
-    // --- Audit timeline + redacted export ----------------------------
+    // Audit timeline + redacted export
     final page = await ws.audit.timeline();
     final names2 = [
       for (final e in page.entries) ?e.name,
@@ -174,7 +173,7 @@ Future<void> main() async {
       'audit export is redacted (api_key canary absent)',
     );
 
-    // --- Watch: resumable event feed ----------------------------------
+    // Watch: resumable event feed
     final events = <ChangeEvent>[];
     final sub = ws
         .watch(EventCursor(epoch: ws.epoch, seq: 0))
@@ -193,7 +192,7 @@ Future<void> main() async {
       '  ok  first events: ${events.take(2).map((e) => e.kind).join(', ')}',
     );
 
-    // --- Bare snapshot + restore-to-new-file --------------------------
+    // Bare snapshot + restore-to-new-file
     final artifact = await ws.snapshots.createToFile(snapPath);
     stdout.writeln(
       '  ok  snapshot rev=${artifact.sourceRevision} '
@@ -225,7 +224,7 @@ Future<void> main() async {
       await restored.close();
     }
 
-    // --- Doctor --------------------------------------------------------
+    // Doctor
     final report = await ws.doctor();
     check(report.ok, 'doctor deep verification is clean');
 

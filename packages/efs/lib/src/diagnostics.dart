@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Structured diagnostics hook for the engine.
 ///
@@ -7,7 +6,7 @@
 /// [EfsDiagnosticsCallback] via `OpenOptions.diagnostics`; the CLI may
 /// adapt this to `package:logging`. Messages are pre-sanitized by the
 /// engine (no host paths, SQL, credentials, or payloads) — redaction of
-/// audit payloads happens before persistence, per plan §7/§12.
+/// audit payloads happens before persistence.
 library;
 
 /// Severity of a diagnostic emitted by the engine.
@@ -31,8 +30,8 @@ enum DiagnosticLevel {
 
 /// Synchronous diagnostics sink.
 ///
-/// Implementations must be cheap and must not throw; the Phase 2 actor
-/// isolates hosts from faulty callbacks by guarding invocation.
+/// Implementations must be cheap and must not throw; invocation is
+/// guarded so a faulty callback cannot break the engine.
 typedef EfsDiagnosticsCallback = void Function(
   DiagnosticLevel level,
   String message,

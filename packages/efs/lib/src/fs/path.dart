@@ -1,19 +1,18 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Virtual-path validation (plan §4).
+/// Virtual-path validation.
 ///
 /// This is deliberately *lexical validation only*: it checks that a path
 /// is absolute, well-formed UTF-8, and within size limits, and splits it
 /// into raw components. It performs **no** resolution — `.`/`..` and
 /// symlink expansion happen component-by-component inside the using
-/// transaction (Phase 3 resolver), because lexical normalization changes
+/// transaction, because lexical normalization changes
 /// the meaning of paths such as `link/../x`.
 ///
 /// Rules enforced here:
 /// * absolute, `/`-separated, rooted at `/`; `\` is an ordinary character;
 /// * no NUL/control characters, no unpaired surrogates, no empty
-///   components (`//` is rejected rather than collapsed);
+/// components (`//` is rejected rather than collapsed);
 /// * component byte length <= [maxVirtualNameBytes];
 /// * total encoded byte length <= [maxVirtualPathBytes].
 library;
@@ -137,7 +136,7 @@ final class VirtualPath {
   final List<String> components;
 
   /// Whether the input ended with `/`, requiring the result to be a
-  /// directory (plan §4 trailing-slash rule).
+  /// directory.
   final bool trailingSlash;
 
   /// Canonical stored form of this path.

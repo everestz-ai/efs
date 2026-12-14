@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Snapshot contracts (plan §9).
+/// Snapshot contracts.
 ///
 /// Capture is a pinned-boundary SQLite online backup, sealed before
 /// publication — never a raw copy of a live database file. Capture
@@ -13,17 +12,16 @@
 ///
 /// Two modes share the boundary machinery:
 ///
-/// * **Bare mode (Phase 8a, implemented):** artifacts are standalone
-///   files at host-supplied paths. [`Snapshots.createToFile`] captures
-///   to a new file; [`Snapshots.restoreToFile`] builds a *new* workspace
-///   file with the snapshot's FS/KV, the current workspace's audit
-///   history, and a fresh generation epoch. Nothing is overwritten in
-///   place; opening an artifact read-only (`Efs.open`) gives the exact
-///   historical view (audit as-of capture).
-/// * **Managed repositories (Phase 8b):** a repository catalog seals
-///   artifacts and flips a generation head; restore rolls FS/KV back
-///   while preserving current audit history in the same workspace.
-///   COW branching is Phase 9.
+/// * **Bare mode:** artifacts are standalone
+/// files at host-supplied paths. [`Snapshots.createToFile`] captures
+/// to a new file; [`Snapshots.restoreToFile`] builds a *new* workspace
+/// file with the snapshot's FS/KV, the current workspace's audit
+/// history, and a fresh generation epoch. Nothing is overwritten in
+/// place; opening an artifact read-only (`Efs.open`) gives the exact
+/// historical view (audit as-of capture).
+/// * **Managed repositories:** a repository catalog seals
+/// artifacts and flips a generation head; restore rolls FS/KV back
+/// while preserving current audit history in the same workspace.
 library;
 
 import '../fs/types.dart';
@@ -117,7 +115,6 @@ final class SnapshotArtifact {
 
 /// One endpoint of a [WorkspaceDiff].
 final class DiffEndpoint {
-  /// Creates an endpoint descriptor.
   const DiffEndpoint({
     required this.kind,
     required this.reference,
@@ -145,9 +142,8 @@ enum DiffChange { added, removed, modified }
 ///
 /// Rename detection is advisory-only and not attempted: a rename
 /// surfaces as one removal plus one addition unless retained event
-/// history proves the move (plan §9), which diff does not consult.
+/// history proves the move, which diff does not consult.
 final class DiffEntry {
-  /// Creates a diff entry.
   const DiffEntry({
     required this.path,
     required this.change,
@@ -185,7 +181,7 @@ final class DiffEntry {
 }
 
 /// Result of `Snapshots.diff`: changes from a snapshot to the current
-/// workspace state (plan §9). Both endpoints are identified.
+/// workspace state. Both endpoints are identified.
 final class WorkspaceDiff {
   /// Creates a diff (copied unmodifiable).
   WorkspaceDiff({
@@ -204,13 +200,12 @@ final class WorkspaceDiff {
   final List<DiffEntry> entries;
 }
 
-/// Result of `Snapshots.gc` (plan §9): what was (or, with
+/// Result of `Snapshots.gc`: what was (or, with
 /// `dryRun`, would be) reclaimed. Named ready snapshots are user
 /// artifacts and are never deleted by gc; retired generations,
 /// unpublished candidate files, and finalized `deleting` snapshots
 /// are. Generations that pin a snapshot keep it alive.
 final class GcReport {
-  /// Creates a GC report.
   const GcReport({
     required this.dryRun,
     required this.generationsRetired,
@@ -240,7 +235,7 @@ final class GcReport {
   final int pinnedSnapshotsKept;
 }
 
-/// Portable interchange profiles for export (plan §5.4).
+/// Portable interchange profiles for export.
 enum ExportProfile {
   /// Upstream FS Specification v0.4 shapes exactly: dense FS,
   /// default JSON KV, completed audit rows only.
@@ -281,7 +276,6 @@ final class ExportReport {
 
 /// Result of a validated portable import.
 final class ImportReport {
-  /// Creates an import report.
   const ImportReport({
     required this.sourcePath,
     required this.destinationPath,
@@ -333,13 +327,13 @@ final class ImportReport {
 abstract interface class Snapshots {
   /// Bare mode: captures a pinned-boundary checkpoint of this
   /// workspace into a new sealed artifact file at host [path]
-  /// (Phase 8a). Fails `alreadyExists` if [path] exists; never
+  ///. Fails `alreadyExists` if [path] exists; never
   /// overwrites. The artifact is a standalone managed database:
   /// open it read-only for an exact historical view.
   Future<SnapshotArtifact> createToFile(String path);
 
   /// Bare mode: builds a new workspace file at [destinationPath]
-  /// from the sealed artifact at [snapshotPath] (Phase 8a).
+  /// from the sealed artifact at [snapshotPath].
   ///
   /// The result carries the snapshot's FS/KV state, this workspace's
   /// *current* audit history (runs/calls/`tool_calls` copied over),
@@ -352,7 +346,7 @@ abstract interface class Snapshots {
     String destinationPath,
   );
 
-  // -- Managed-repository surface (Phase 8b) --
+  // Managed-repository surface --
   /// Captures a pinned-boundary checkpoint named [name] and publishes it.
   Future<SnapshotInfo> create(String name);
 
@@ -369,24 +363,23 @@ abstract interface class Snapshots {
   Future<void> restore(String snapshotId);
 
   /// Forks [snapshotId] into a new writable workspace named
-  /// [workspaceName] (new epoch, current-time TTL; full copy until the
-  /// Phase 9 COW fork).
+  /// [workspaceName] (new epoch, current-time TTL; copy-on-write).
   Future<Workspace> checkout(
     String snapshotId, {
     required String workspaceName,
   });
 
   /// Diffs catalog snapshot [snapshotId] (id or name) against the
-  /// current workspace state (Phase 8b). Streams file contents for
+  /// current workspace state. Streams file contents for
   /// hashing in bounded windows; never loads whole files.
   Future<WorkspaceDiff> diff(String snapshotId);
 
   /// Reclaims retired generations and unpublished candidate files
-  /// in the repository (Phase 8b). With [dryRun], only reports.
+  /// in the repository. With [dryRun], only reports.
   Future<GcReport> gc({bool dryRun = false});
 
   /// Exports a portable projection of this workspace to a new file
-  /// at host [path] (Phase 8c). Never overwrites. When the
+  /// at host [path]. Never overwrites. When the
   /// projection would lose managed-only data (named/binary KV,
   /// TTLs, pending or non-projected audit records) it fails with
   /// `unsupportedFormat` unless [lossy] is set; the loss inventory

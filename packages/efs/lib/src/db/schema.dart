@@ -1,26 +1,24 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// SQLite schema definitions (plan §5).
+/// SQLite schema definitions.
 ///
 /// Two profiles live in one managed database file:
 ///
-/// * **Portable `spec-0.4`** — upstream FS Specification v0.4 table
-///   shapes, kept byte-compatible for interchange. Deliberately free of
-///   extra constraints/triggers; the engine + verifier enforce the
-///   invariants (plan §5.1). The optional upstream overlay tables
-///   (`fs_whiteout`, `fs_origin`) are *recognized on import* (Phase 8)
-///   but not created in managed databases.
+/// * **Portable format** — upstream table shapes, kept byte-compatible
+/// for interchange. Deliberately free of
+/// extra constraints/triggers; the engine + verifier enforce the
+/// invariants. The optional upstream overlay tables
+/// (`fs_whiteout`, `fs_origin`) are *recognized on import*
+/// but not created in managed databases.
 /// * **Managed `efs_*`** — namespaced extensions for atomic batches,
-///   handles/stages, TTL/binary KV, execution lifecycle, events,
-///   request receipts, and COW branching (plan §5.2). `STRICT`
-///   applies only to these project-owned tables.
+/// handles/stages, TTL/binary KV, execution lifecycle, events,
+/// request receipts, and COW branching. `STRICT`
+/// applies only to these project-owned tables.
 ///
-/// The repository catalog DDL (§5.3) lives in a separate catalog
-/// database applied by the Phase 8 repository layer.
+/// The repository catalog DDL lives in a separate catalog
+/// database applied by the repository layer.
 ///
-/// Any change here requires a migration, an old-fixture test, and a plan
-/// §5 update (AGENTS.md §9).
+/// Any change here requires a migration and an old-fixture test.
 library;
 
 /// Portable profile version emitted in `fs_config.schema_version`.
@@ -37,17 +35,16 @@ const int rootIno = 1;
 const int rootMode = 16877;
 
 /// Current managed schema version (`efs_migration.version`).
-/// v1: scaffold schema (no COW tables). v2 (Phase 9): adds
-/// `efs_branch` + `efs_content_ref`.
+/// v1: no COW tables. v2: adds `efs_branch` + `efs_content_ref`.
 const int managedSchemaVersion = 2;
 
 /// `efs_space.profile` value for dense (non-COW) workspaces.
 const String profileDense = 'dense';
 
-/// `efs_space.profile` value for COW branch workspaces (Phase 9).
+/// `efs_space.profile` value for COW branch workspaces.
 const String profileCow = 'cow';
 
-/// Portable `spec-0.4` DDL, in creation order (parents before children
+/// Portable DDL, in creation order (parents before children
 /// where foreign keys will later reference them).
 const List<String> portableDdl = [
   'CREATE TABLE fs_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
@@ -96,7 +93,7 @@ CREATE TABLE tool_calls (
   'CREATE INDEX idx_tool_calls_started_at ON tool_calls(started_at)',
 ];
 
-/// COW branch DDL (schema v2, plan §5.2/§9): a COW generation's
+/// COW branch DDL (schema v2): a COW generation's
 /// singleton base descriptor plus per-inode inherited byte ranges
 /// into the immutable base snapshot artifact.
 const List<String> cowDdl = [
@@ -113,7 +110,7 @@ CREATE TABLE efs_content_ref (
 ) STRICT''',
 ];
 
-/// Managed `efs_*` extension DDL (plan §5.2, renamed per ADR-0001),
+/// Managed `efs_*` extension DDL,
 /// at the current schema version (includes [cowDdl]).
 const List<String> managedDdl = [
   '''
@@ -231,13 +228,13 @@ CREATE TABLE efs_request_receipt (
   ...cowDdl,
 ];
 
-/// Forward migration v1 → v2 (Phase 9): adds the COW tables to an
+/// Forward migration v1 → v2: adds the COW tables to an
 /// existing managed database. Applied transactionally under
 /// exclusive ownership at open (see `ManagedDatabase.open`).
 const List<String> migration2Ddl = cowDdl;
 
-/// Repository catalog DDL (plan §5.3) for the separate catalog database.
-/// Defined now; applied by the Phase 8 repository layer. The catalog is
+/// Repository catalog DDL for the separate catalog database.
+/// Applied by the repository layer. The catalog is
 /// never enlisted in filesystem operation transactions.
 const List<String> catalogDdl = [
   '''

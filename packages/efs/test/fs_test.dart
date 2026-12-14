@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:async';
 import 'dart:convert';

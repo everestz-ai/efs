@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Process exit codes (plan §8, sysexits.h conventions).
+/// Process exit codes.
 ///
 /// `0` success · `64` usage · `65` invalid/unsupported input data ·
 /// `66` missing input/path · `70` internal · `73` destination creation ·

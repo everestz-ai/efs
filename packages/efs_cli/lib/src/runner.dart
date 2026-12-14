@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Command runner assembly and the in-memory entry point used by both
 /// `bin/efs.dart` and tests (dart-build-cli-app pattern: thin binary,

@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Chunk-level content access for `fs_data` (plan §5.1 dense profile).
+/// Chunk-level content access for `fs_data`.
 ///
 /// Chunks are addressed by `(ino, chunk_index)`. Reads tolerate missing
 /// chunks inside the logical size as zeros (recognized sparse legacy

@@ -1,13 +1,12 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// CLI output routing (plan §8 machine interface).
+/// CLI output routing.
 ///
 /// Data goes to stdout; diagnostics and human-readable errors go to
 /// stderr. With `--json`, data (and the single structured error
 /// envelope) is JSON on stdout while diagnostics remain on stderr.
 /// Raw byte streams and machine envelopes are mutually exclusive —
-/// commands that stream bytes refuse `--json` (Phase 3+).
+/// commands that stream bytes refuse `--json`.
 ///
 /// Sinks are injectable so command tests run in-memory in milliseconds.
 library;

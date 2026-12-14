@@ -1,37 +1,36 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Phase 6 audit engine (plan §7): run/call lifecycle in the `efs_run`/
+/// Audit engine: run/call lifecycle in the `efs_run`/
 /// `efs_call` extension tables, exactly-once terminals, projection of
 /// succeeded/failed calls into the portable insert-only `tool_calls`
 /// table, seek-paginated timeline, and versioned NDJSON export.
 ///
-/// Frozen semantics (ADR-0002):
+/// Semantics:
 ///
 /// * Every lifecycle write is one `BEGIN IMMEDIATE` transaction whose
-///   audit seq is allocated from `efs_audit_order` in the same txn.
-///   Audit writes do **not** bump `efs_space.revision` and write no
-///   `efs_event` rows: the watch feed is the FS/KV invalidation feed,
-///   and audit has its own seq-ordered timeline. (Inside a `WriteBatch`
-///   the batch txn may still bump the revision for its FS/KV commands.)
+/// audit seq is allocated from `efs_audit_order` in the same txn.
+/// Audit writes do **not** bump `efs_space.revision` and write no
+/// `efs_event` rows: the watch feed is the FS/KV invalidation feed,
+/// and audit has its own seq-ordered timeline. (Inside a `WriteBatch`
+/// the batch txn may still bump the revision for its FS/KV commands.)
 /// * Terminal uniqueness is enforced by the engine (`conflict` on a
-///   second terminal), backed by the PK/UNIQUE constraints.
-/// * Projection (§7): succeeded/failed only. `duration_ms` uses the
-///   upstream second formula — `(completed_at - started_at) * 1000`
-///   over second-resolution timestamps, with `completed_at` clamped to
-///   `started_at` when wall time went backwards between begin and
-///   finish. The caller's actual elapsed (monotonic when available) is
-///   preserved verbatim in `efs_call_end.elapsed_us`.
+/// second terminal), backed by the PK/UNIQUE constraints.
+/// * Projection: succeeded/failed only. `duration_ms` uses the
+/// upstream second formula — `(completed_at - started_at) * 1000`
+/// over second-resolution timestamps, with `completed_at` clamped to
+/// `started_at` when wall time went backwards between begin and
+/// finish. The caller's actual elapsed (monotonic when available) is
+/// preserved verbatim in `efs_call_end.elapsed_us`.
 /// * Payloads are redacted + size-limited by the trusted
-///   [AuditRedactionPolicy] *before* binding, so neither the extension
-///   rows nor the portable projection ever hold raw secrets. Payloads
-///   must be JSON-encodable (or `Uint8List`, stored base64-tagged);
-///   errors may also be a [String] (stored as `{"message": ...}`) or an
-///   [Exception]/[Error] (stored by its `toString()` message).
+/// [AuditRedactionPolicy] *before* binding, so neither the extension
+/// rows nor the portable projection ever hold raw secrets. Payloads
+/// must be JSON-encodable (or `Uint8List`, stored base64-tagged);
+/// errors may also be a [String] (stored as `{"message": ...}`) or an
+/// [Exception]/[Error] (stored by its `toString()` message).
 /// * Pending runs/calls stay pending across a clean close. Only when a
-///   later owner acquires fencing — proving the former owner is gone —
-///   does [AuditEngine.recoverInterruptedRuns] mark them `interrupted`.
-///   `interrupted` never implies the external action did not run.
+/// later owner acquires fencing — proving the former owner is gone —
+/// does [AuditEngine.recoverInterruptedRuns] mark them `interrupted`.
+/// `interrupted` never implies the external action did not run.
 library;
 
 import 'dart:convert';
@@ -174,7 +173,7 @@ final class AuditEngine implements ToolAudit {
 
   /// Monotonic clock for best-effort elapsed when the caller supplies
   /// none. Session-local only: after a reopen the true elapsed is
-  /// unknowable and stored as null (projection still works via §7).
+  /// unknowable and stored as null (projection still works).
   final Stopwatch _mono = Stopwatch()..start();
 
   /// Call id -> monotonic microseconds at beginCall (this session).
@@ -204,7 +203,7 @@ final class AuditEngine implements ToolAudit {
     }
   }
 
-  // ---- payload encoding (pre-txn; trusted policy, ADR-0002) -----------
+  // Payload encoding (pre-transaction; trusted policy).
 
   /// Encodes one audit payload to redacted JSON text, or null when
   /// [value] is null. Oversized payloads become an omission marker.
@@ -285,7 +284,7 @@ final class AuditEngine implements ToolAudit {
             : null);
   }
 
-  // ---- txn-scoped applies (shared by standalone ops and batches) ------
+  // txn-scoped applies (shared by standalone ops and batches)
 
   static int _allocSeq(Database db) {
     db.execute('INSERT INTO efs_audit_order DEFAULT VALUES');
@@ -412,7 +411,7 @@ final class AuditEngine implements ToolAudit {
 
   /// Inserts a call terminal in [txn] (assumes existence/uniqueness
   /// already checked). Projects succeeded/failed into `tool_calls`
-  /// with the §7 second-formula duration clamp.
+  /// with the second-formula duration clamp.
   void _insertCallEnd(
     WriteTxn txn, {
     required String callId,
@@ -546,7 +545,7 @@ final class AuditEngine implements ToolAudit {
     );
   }
 
-  // ---- standalone lifecycle ops ----------------------------------------
+  // standalone lifecycle ops
 
   @override
   Future<String> beginRun({
@@ -658,7 +657,7 @@ final class AuditEngine implements ToolAudit {
     );
   }
 
-  // ---- dead-owner recovery (Slice 1 fencing gates this) ----------------
+  // Dead-owner recovery.
 
   /// Marks pending calls/runs of *other* owners `interrupted`, in
   /// bounded transactions. Called by `Efs.open` after fencing proves
@@ -730,7 +729,7 @@ final class AuditEngine implements ToolAudit {
     }
   }
 
-  // ---- timeline ----------------------------------------------------------
+  // timeline
 
   static const String _timelineUnion = '''
 SELECT seq, kind, id, name, status, time_us, run_id, call_id FROM (
@@ -859,7 +858,7 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id FROM (
     });
   }
 
-  // ---- export ------------------------------------------------------------
+  // export
 
   static const String _exportUnion = '''
 SELECT seq, kind, id, name, status, time_us, run_id, call_id, agent_id,
@@ -975,7 +974,6 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id, agent_id,
 /// lifecycle writes require `Capability.audit`, timeline/export
 /// require `Capability.read`.
 final class CapabilityToolAudit implements ToolAudit {
-  /// Creates a capability-checked audit view.
   CapabilityToolAudit(this._inner, this._require);
 
   final AuditEngine _inner;

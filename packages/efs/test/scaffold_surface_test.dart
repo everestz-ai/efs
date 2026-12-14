@@ -1,15 +1,10 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'package:efs/efs.dart';
 import 'package:test/test.dart';
 
-/// Pins the phase-gating contract: not-yet-landed engines (snapshots)
-/// say so explicitly instead of half-working. As each phase lands, its
-/// tests replace the corresponding expectation here. The FS engine
-/// landed in Phases 3-4 (`fs_test.dart`); KV, batches, and watch landed
-/// in Phase 5 (`kv_test.dart`, `batch_test.dart`, `watch_test.dart`);
-/// audit landed in Phase 6 (`audit_test.dart`).
+/// Pins public-surface behavior: workspace identity, grants, the
+/// FS/KV/audit surfaces, commit/watch, and error sanitization.
 void main() {
   late Efs efs;
   late Workspace workspace;

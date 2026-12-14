@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:convert';
 import 'dart:io';
@@ -9,7 +8,7 @@ import 'package:efs/efs.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-/// COW branching gates (Phase 9, plan §9/§15): fork copies no file
+/// COW branching gates: fork copies no file
 /// content, writes materialize touched chunks only, truncate clips
 /// inheritance (no resurrection), snapshot-of-branch flattens.
 void main() {

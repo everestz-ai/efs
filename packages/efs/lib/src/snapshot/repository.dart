@@ -1,13 +1,12 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Managed-repository catalog (Phase 8b, plan §5.3).
+/// Managed-repository catalog.
 ///
 /// Layout under the trusted host's repository directory:
 ///
 /// ```text
-/// <repo>/catalog.db          efs_repo_* catalog (short txns only)
-/// <repo>/snapshots/<id>.db   sealed snapshot artifacts
+/// <repo>/catalog.db efs_repo_* catalog (short txns only)
+/// <repo>/snapshots/<id>.db sealed snapshot artifacts
 /// <repo>/generations/<id>.db workspace generation databases
 /// ```
 ///
@@ -144,7 +143,7 @@ final class ManagedRepository {
         try {
           db.execute('ROLLBACK');
         } on SqliteException {
-          // Original error propagates.
+          // Best-effort rollback; the original error propagates.
         }
         rethrow;
       }
@@ -211,7 +210,7 @@ final class ManagedRepository {
     return ioErrorFrom(error);
   }
 
-  // ---- workspaces -------------------------------------------------------
+  // workspaces
 
   /// Resolves a workspace by id, falling back to name.
   RepoWorkspace? findWorkspace(String ref, {bool readOnly = false}) {
@@ -354,7 +353,7 @@ final class ManagedRepository {
         try {
           db.execute('ROLLBACK');
         } on SqliteException {
-          // Original error propagates.
+          // Best-effort rollback; the original error propagates.
         }
         rethrow;
       }
@@ -371,7 +370,7 @@ final class ManagedRepository {
     });
   }
 
-  // ---- snapshots ----------------------------------------------------------
+  // snapshots
 
   RepoSnapshot _snapshotFromRow(Row row) => (
     id: row['id'] as String,

@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:async';
 import 'dart:convert';
@@ -10,7 +9,7 @@ import 'package:efs/efs.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-/// Bare-mode snapshots (Phase 8a, plan §9): pinned-boundary capture,
+/// Bare-mode snapshots: pinned-boundary capture,
 /// sealing, restore-to-new-file with preserved audit history.
 void main() {
   late Directory dir;

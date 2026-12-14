@@ -1,12 +1,11 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Workspace-level contracts: capabilities, open options, atomic batches,
-/// and the [Workspace] surface (plan §3, §8).
+/// and the [Workspace] surface.
 ///
 /// A workspace is one managed SQLite generation under a single owner
 /// process. Capabilities scope *SDK operations*; they are not an OS
-/// sandbox and IDs alone are never authorization (plan §12).
+/// sandbox and IDs alone are never authorization.
 library;
 
 import '../audit/audit.dart';
@@ -17,7 +16,7 @@ import '../fs/types.dart';
 import '../kv/kv.dart';
 import '../snapshot/snapshot.dart';
 
-/// Durability mode of a workspace database (plan §6/§8).
+/// Durability mode of a workspace database.
 ///
 /// Reduced modes must be named, opted into, and are never marketed as
 /// power-loss-safe without the qualification tests.
@@ -31,7 +30,7 @@ enum DurabilityMode {
   relaxed,
 }
 
-/// Fine-grained workspace capabilities (plan §12). No subtree grants in
+/// Fine-grained workspace capabilities. No subtree grants in
 /// v1: a grant either covers the workspace or it does not.
 enum Capability {
   /// Read files/KV/audit.
@@ -74,8 +73,8 @@ final class WorkspaceGrant {
 /// Options for opening a bare-mode database (`Efs.open`).
 ///
 /// Creation-time invariants: [chunkSize] is immutable per database and
-/// fixed at 4096 in this scaffold (alternate sizes only after
-/// fixture/perf qualification, plan §5.1); opening validates it before
+/// fixed at 4096 (alternate sizes only after fixture/perf
+/// qualification); opening validates it before
 /// any write.
 final class OpenOptions {
   /// Creates open options.
@@ -113,7 +112,7 @@ final class OpenOptions {
   final EfsDiagnosticsCallback? diagnostics;
 
   /// Trusted redaction policy for audit payloads, applied before
-  /// persistence (plan §7/§12, ADR-0002). Host configuration only —
+  /// persistence. Host configuration only —
   /// never agent-controlled input.
   final AuditRedactionPolicy auditRedaction;
 }
@@ -155,7 +154,7 @@ final class WorkspaceInfo {
   /// Portable profile version (`fs_config.schema_version`, `0.4`).
   final String schemaVersion;
 
-  /// Managed profile (`dense` until COW in Phase 9).
+  /// Managed profile (`dense` or `cow`).
   final String profile;
 
   /// Durability mode this handle was opened with.
@@ -171,7 +170,7 @@ final class WorkspaceInfo {
 }
 
 /// A precondition for `Workspace.commit`, evaluated inside the writer
-/// transaction that applies the batch (plan §8).
+/// transaction that applies the batch.
 sealed class BatchPrecondition {
   /// Base constructor for preconditions.
   const BatchPrecondition();
@@ -179,7 +178,6 @@ sealed class BatchPrecondition {
 
 /// Asserts the workspace revision still equals [revision].
 final class RevisionPrecondition extends BatchPrecondition {
-  /// Creates a revision precondition.
   const RevisionPrecondition(this.revision);
 
   /// Required current workspace revision.
@@ -189,7 +187,6 @@ final class RevisionPrecondition extends BatchPrecondition {
 /// Asserts a KV entry still carries [expectedVersion]
 /// (null asserts absence). Prevents delete+recreate ABA.
 final class KvVersionPrecondition extends BatchPrecondition {
-  /// Creates a KV version precondition.
   const KvVersionPrecondition(
     this.key,
     this.expectedVersion, {
@@ -206,7 +203,7 @@ final class KvVersionPrecondition extends BatchPrecondition {
   final KvVersion? expectedVersion;
 }
 
-/// One typed mutation command inside a [WriteBatch] (plan §8).
+/// One typed mutation command inside a [WriteBatch].
 ///
 /// Commands apply in list order in the batch transaction, after all
 /// [BatchPrecondition]s pass. The vocabulary is FS + KV + audit:
@@ -259,7 +256,6 @@ final class KvSetCommand extends BatchCommand {
 /// conditional: mismatch (or absence/expiry) fails the whole batch with
 /// `conflict` instead of silently succeeding.
 final class KvDeleteCommand extends BatchCommand {
-  /// Creates a KV delete command.
   const KvDeleteCommand(
     this.key, {
     this.namespace = defaultKvNamespace,
@@ -468,7 +464,6 @@ final class FsSetMetadataCommand extends BatchCommand {
 /// without one the generated id is unreferenceable within the batch
 /// (use standalone `audit.beginRun` when the id must escape).
 final class AuditBeginRunCommand extends BatchCommand {
-  /// Creates an audit begin-run command.
   const AuditBeginRunCommand({
     required this.agentId,
     required this.sessionId,
@@ -562,10 +557,10 @@ final class AuditEndRunCommand extends BatchCommand {
 
 /// How long an idempotent-commit receipt stays replayable
 /// (`efs_request_receipt.expires_us`). After expiry the same request id
-/// re-executes; retry resolution is bounded, never exactly-once (§5.2).
+/// re-executes; retry resolution is bounded, never exactly-once.
 const Duration requestReceiptTtl = Duration(days: 7);
 
-/// A typed, atomic FS+KV+audit mutation batch (plan §8).
+/// A typed, atomic FS+KV+audit mutation batch.
 ///
 /// Preconditions are evaluated first, inside the applying transaction,
 /// then [commands] run in order — all-or-nothing: any failure (including
@@ -591,7 +586,6 @@ final class WriteBatch {
 
 /// Outcome of a successful `Workspace.commit`.
 final class CommitResult {
-  /// Creates a commit result.
   const CommitResult({
     required this.txId,
     required this.revision,
@@ -621,13 +615,13 @@ abstract interface class Workspace {
   /// Default-namespace KV surface.
   KvNamespace get kv;
 
-  /// Named KV namespace (Phase 5).
+  /// Named KV namespace.
   KvNamespace namespace(String name);
 
   /// Tool-call audit surface.
   ToolAudit get audit;
 
-  /// Snapshot surface (managed workspaces; Phase 8).
+  /// Snapshot surface (managed workspaces).
   Snapshots get snapshots;
 
   /// Stable workspace identifier.
@@ -649,7 +643,7 @@ abstract interface class Workspace {
   /// reconnects; dedupe by cursor.
   Stream<ChangeEvent> watch(EventCursor cursor, {ChangeFilter? filter});
 
-  /// Runs read-only verification (plan §6 doctor): SQLite integrity
+  /// Runs read-only verification: SQLite integrity
   /// tier plus semantic checks (tree, link counts, chunk density,
   /// accounting). Never writes; findings are reported, not repaired.
   /// Requires the read capability.

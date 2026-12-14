@@ -1,10 +1,9 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Workspace verification ("doctor", plan §6): cheap `quick_check` tier
+/// Workspace verification ("doctor"): cheap `quick_check` tier
 /// plus the deep tier (SQLite `integrity_check` + `foreign_key_check`)
 /// and the semantic checks the portable profile relies on the engine to
-/// enforce (plan §5.1): rooted acyclic tree, link counts, dense
+/// enforce: rooted acyclic tree, link counts, dense
 /// contiguous chunks ending at the exact logical size, symlink rows,
 /// valid JSON in KV/audit projections, and `efs_space` logical-byte
 /// accounting.
@@ -12,8 +11,8 @@
 /// Doctor is strictly read-only: it never writes, bumps revisions, or
 /// sweeps. Findings carry stable codes and sanitized messages (inode
 /// numbers only — no host paths, SQL, keys, or payloads). The semantic
-/// checks here are shared groundwork for Phase 8 import validation;
-/// import must additionally *reject* on findings, never repair silently.
+/// checks here are shared with import validation; import must
+/// additionally *reject* on findings, never repair silently.
 library;
 
 import 'dart:convert';
@@ -39,7 +38,6 @@ enum DoctorSeverity { error, warning }
 /// One verification finding. [code] is a stable machine-readable
 /// identifier; [message] is human-readable and sanitized.
 final class DoctorFinding {
-  /// Creates a finding.
   const DoctorFinding({
     required this.severity,
     required this.code,
@@ -128,7 +126,7 @@ final class _Findings {
 }
 
 /// Runs verification over [db]. With [managed] false the database is
-/// treated as a portable `spec-0.4` source (import validation): the
+/// treated as a portable source (import validation): the
 /// `efs_*`-only checks (stages, KV metadata/extended rows, space
 /// accounting, event floor) are skipped, everything portable-profile
 ///semantic is still enforced. The caller owns any transaction; this
@@ -153,7 +151,7 @@ DoctorReport runDoctor(
     }
   }
 
-  // ---- SQLite-level tiers ---------------------------------------------
+  // SQLite-level tiers
 
   guarded('quick-check', () {
     final pragma = mode == DoctorMode.quick ? 'quick_check' : 'integrity_check';
@@ -180,7 +178,7 @@ DoctorReport runDoctor(
     });
   }
 
-  // ---- fs_config + root -------------------------------------------------
+  // fs_config + root
 
   int? rootType;
   guarded('root', () {
@@ -222,7 +220,7 @@ DoctorReport runDoctor(
     }
   });
 
-  // ---- inodes, dentries, tree shape ------------------------------------
+  // inodes, dentries, tree shape
 
   final inodes = <int, ({int type, int nlink, int size})>{};
   guarded('inodes', () {
@@ -360,7 +358,7 @@ DoctorReport runDoctor(
     }
   });
 
-  // ---- symlinks -----------------------------------------------------------
+  // symlinks
 
   guarded('symlinks', () {
     final symlinkRows = <int>{};
@@ -395,7 +393,7 @@ DoctorReport runDoctor(
     }
   });
 
-  // ---- chunks ---------------------------------------------------------------
+  // chunks
 
   guarded('chunks', () {
     chunksChecked =
@@ -492,7 +490,7 @@ DoctorReport runDoctor(
     }
   });
 
-  // ---- KV + audit projections ----------------------------------------------
+  // KV + audit projections
 
   guarded('kv', () {
     for (final row in db.select('SELECT value FROM kv_store')) {
@@ -559,7 +557,7 @@ DoctorReport runDoctor(
     }
   });
 
-  // ---- accounting -------------------------------------------------------------
+  // accounting
 
   if (managed) {
     guarded('accounting', () {

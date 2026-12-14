@@ -1,12 +1,11 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Efs public API.
 ///
 /// Embeddable filesystem + persistent agent state over a single SQLite
 /// file: a POSIX-inspired virtual filesystem, KV store, and tool-call
 /// audit trail with atomic cross-service transactions, snapshots, and
-/// portable `spec-0.4` interchange (plan §8).
+/// portable interchange.
 ///
 /// Everything under `lib/src/` is internal; this barrel is the only
 /// supported import surface for the core package. Desktop Tier 1 only
@@ -18,7 +17,7 @@
 /// streaming, the KV/TTL/CAS, atomic-batch, and watch engines, the
 /// audit lifecycle/timeline engine, doctor verification, bare and
 /// managed snapshots/restore/fork/diff/gc with copy-on-write
-/// branching, and spec-0.4 export/import. Native mounts and OS
+/// branching, and portable export/import. Native mounts and OS
 /// sandboxing are not included; capabilities scope SDK operations
 /// only.
 library;

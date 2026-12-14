@@ -1,15 +1,13 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Internal transaction primitives shared by every mutation engine
-/// (FS, KV, audit, batches — plan §5.2 operation-txn rules).
+/// (FS, KV, audit, batches).
 ///
 /// One mutation entry point = one `BEGIN IMMEDIATE` transaction that
 /// bumps `efs_space.revision` exactly once and writes its `efs_event`
 /// rows before commit, so readers never see mixed content/metadata
-/// state (invariant: atomicity by transaction). The scaffold runs on
-/// the caller's isolate; the Phase 2 writer actor will move these same
-/// helpers onto the writer isolate unchanged.
+/// state (invariant: atomicity by transaction). These run on the
+/// caller's isolate; a writer-isolate actor would reuse them unchanged.
 library;
 
 import 'dart:convert';
@@ -47,7 +45,6 @@ String newTxId() {
 
 /// The `efs_space` singleton row as observed by one operation.
 final class SpaceState {
-  /// Creates a space snapshot.
   const SpaceState({
     required this.workspaceId,
     required this.epoch,
@@ -137,7 +134,7 @@ final class WriteTxn {
   final String txId;
 
   /// The one sampled time (UTC epoch microseconds) for the whole op:
-  /// TTL evaluation, timestamps, and event times all use it (§7).
+  /// TTL evaluation, timestamps, and event times all use it.
   final int timeUs;
 
   int _ordinal = 0;
@@ -159,7 +156,7 @@ final class WriteTxn {
   int get lastEventOrdinal => _ordinal - 1;
 
   /// Records one call-attributed change summary in `efs_audit_change`
-  /// (plan §5.2): the redacted, FK-stable companion to an attributed
+  ///: the redacted, FK-stable companion to an attributed
   /// `efs_event`, keyed by (call, tx, event ordinal) so it survives
   /// event-feed pruning. [detailJson] must already be redacted/bounded.
   void recordAuditChange(String callId, int ordinal, String detailJson) {
@@ -187,7 +184,7 @@ final class WriteTxn {
   /// Bumps `efs_space.revision` by one (idempotent within the txn) and
   /// returns the new revision. Every KV version token and event in this
   /// txn carries it, so two writes in one txn share a revision and no
-  /// later write can reproduce an earlier token (ABA prevention, §7).
+  /// later write can reproduce an earlier token (ABA prevention).
   int bumpRevision() {
     final existing = _revision;
     if (existing != null) return existing;

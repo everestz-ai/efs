@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Bare-mode snapshot engine (Phase 8a, plan §9).
+/// Bare-mode snapshot engine.
 ///
 /// Capture: a dedicated read-only connection opens a read transaction
 /// and pins the boundary (workspace revision + epoch + audit
@@ -19,7 +18,7 @@
 /// snapshot FS/KV + this workspace's current audit history (copied
 /// table-for-table), a fresh generation epoch, a reset event feed,
 /// and one appended `workspace.restore` event. The managed catalog
-/// surface (Phase 8b) still reports `unsupported` from this engine.
+/// surface still reports `unsupported` from this engine.
 library;
 
 import 'dart:convert';
@@ -190,7 +189,7 @@ void _deleteWhereIn(Database db, String table, String column, Set<int> ids) {
   }
 }
 
-/// Seal-time cleanup inside a copied database (plan §9): remove stage
+/// Seal-time cleanup inside a copied database: remove stage
 /// subtrees, then remaining nlink-0 inodes (handle-pinned at capture —
 /// snapshot views exclude them), then request receipts. One
 /// transaction; no revision bump, no events. Caller owns the
@@ -252,7 +251,7 @@ void _sealDatabase(Database db) {
 }
 
 /// Materializes a COW branch copy into a standalone dense database
-/// (plan §9 flattening at checkpoint): copies every inherited chunk
+///: copies every inherited chunk
 /// missing locally from [baseDb] (clamped to each `inherit_bytes`),
 /// then drops the branch descriptors.
 void _materializeCow(Database destDb, Database baseDb, int chunkSize) {
@@ -300,17 +299,16 @@ void _materializeCow(Database destDb, Database baseDb, int chunkSize) {
     try {
       destDb.execute('ROLLBACK');
     } on SqliteException {
-      // Original error propagates.
+      // Best-effort rollback; the original error propagates.
     }
     rethrow;
   }
 }
 
 /// Snapshot engine over the managed connection: bare-mode capture/
-/// restore (Phase 8a) plus managed-repository catalog operations
-/// (Phase 8b) when a [ManagedRepository] is attached.
+/// restore plus managed-repository catalog operations
+/// when a [ManagedRepository] is attached.
 final class SnapshotEngine implements Snapshots {
-  /// Creates the engine bound to an opened managed database.
   SnapshotEngine(
     this._database, {
     this._fsEngine,
@@ -338,7 +336,7 @@ final class SnapshotEngine implements Snapshots {
     return repository;
   }
 
-  /// Managed restore fencing (plan §9): open handles, in-flight
+  /// Managed restore fencing: open handles, in-flight
   /// stages, or pending audit runs/calls make the workspace `busy`.
   void _assertSettled() {
     if (_fsEngine?.hasOpenHandles ?? false) {
@@ -500,7 +498,7 @@ final class SnapshotEngine implements Snapshots {
         }
 
         // COW branches flatten at capture: the artifact must be a
-        // standalone dense database (plan §9 checkpoint semantics).
+        // standalone dense database.
         final fsEngine = _fsEngine;
         if (fsEngine != null && fsEngine.isCow) {
           _materializeCow(
@@ -686,10 +684,10 @@ final class SnapshotEngine implements Snapshots {
       _sealDatabase(destDb);
 
       if (cowBase != null) {
-        // COW fork (Phase 9): metadata/KV/audit stay eager copies;
+        // COW fork: metadata/KV/audit stay eager copies;
         // content stays in the immutable base artifact. Strip local
         // chunks and VACUUM so branch disk is proportional to
-        // metadata, not file bytes (plan §15 fork gate).
+        // metadata, not file bytes.
         destDb.execute('BEGIN IMMEDIATE');
         try {
           destDb.execute(
@@ -711,7 +709,7 @@ final class SnapshotEngine implements Snapshots {
           try {
             destDb.execute('ROLLBACK');
           } on SqliteException {
-            // Original error propagates.
+            // Best-effort rollback; the original error propagates.
           }
           rethrow;
         }
@@ -799,7 +797,7 @@ final class SnapshotEngine implements Snapshots {
             try {
               destDb.execute('ROLLBACK');
             } on SqliteException {
-              // Original error propagates.
+              // Best-effort rollback; the original error propagates.
             }
             rethrow;
           }
@@ -823,7 +821,7 @@ final class SnapshotEngine implements Snapshots {
           try {
             destDb.execute('ROLLBACK');
           } on SqliteException {
-            // Original error propagates.
+            // Best-effort rollback; the original error propagates.
           }
           rethrow;
         }
@@ -877,7 +875,7 @@ final class SnapshotEngine implements Snapshots {
     }
   }
 
-  // -- Managed-repository surface (Phase 8b) ---------------------------
+  // Managed-repository surface
 
   RepoSnapshot _resolveSnapshot(String ref) {
     // Workspace-scoped by id-or-name first; fall back to a global
@@ -1611,7 +1609,7 @@ final class SnapshotEngine implements Snapshots {
         try {
           destDb.execute('ROLLBACK');
         } on SqliteException {
-          // Original error propagates.
+          // Best-effort rollback; the original error propagates.
         }
         rethrow;
       }
@@ -1649,7 +1647,7 @@ final class SnapshotEngine implements Snapshots {
 /// chunk size and whether the SDK `status` dialect column is present.
 /// Source DDL is never executed: schema shape is inspected via
 /// `sqlite_master`/`table_info` and every value is bound, never
-/// interpolated (plan §5.4 validated reconstruction).
+/// interpolated.
 ({int chunkSize, bool sdkDialect}) _validatePortableSource(Database src) {
   final tables = <String>{
     for (final row in src.select(
@@ -1786,8 +1784,8 @@ final class SnapshotEngine implements Snapshots {
   return (chunkSize: chunkSize, sdkDialect: sdkDialect);
 }
 
-/// Validated reconstruction import (Phase 8c): builds a fresh managed
-/// workspace at [destinationPath] from a portable `spec-0.4` source
+/// Validated reconstruction import: builds a fresh managed
+/// workspace at [destinationPath] from a portable source
 /// at [sourcePath]. Internal workhorse behind `Efs.importDatabase`.
 Future<ImportReport> importPortableInto(
   String sourcePath,
@@ -2085,7 +2083,7 @@ Future<ImportReport> importPortableInto(
       try {
         dest.execute('ROLLBACK');
       } on SqliteException {
-        // Original error propagates.
+        // Best-effort rollback; the original error propagates.
       }
       rethrow;
     }

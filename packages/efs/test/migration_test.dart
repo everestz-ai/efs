@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:convert';
 import 'dart:io';
@@ -8,7 +7,7 @@ import 'package:efs/efs.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-/// Schema migration v1 -> v2 (Phase 9 COW tables): writable opens
+/// Schema migration v1 -> v2: writable opens
 /// migrate transactionally under fencing; read-only v1 opens refuse.
 void main() {
   late Directory dir;

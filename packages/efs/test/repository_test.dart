@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:convert';
 import 'dart:io';
@@ -7,7 +6,7 @@ import 'dart:io';
 import 'package:efs/efs.dart';
 import 'package:test/test.dart';
 
-/// Managed repositories + catalog snapshots (Phase 8b, plan §5.3/§9):
+/// Managed repositories + catalog snapshots:
 /// openWorkspace resolution/creation, snapshot create/list/restore
 /// with generation head-flip, checkout forks, restore fencing.
 void main() {

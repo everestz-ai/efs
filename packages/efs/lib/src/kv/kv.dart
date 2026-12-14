@@ -1,18 +1,17 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Key/value contracts (plan §7).
+/// Key/value contracts.
 ///
 /// The default namespace stores JSON values in the portable `kv_store`
-/// table so it survives `spec-0.4` export. Named namespaces (Phase 5)
+/// table so it survives portable export. Named namespaces
 /// add binary values, TTL, and revisions via `efs_kv_extra`/`efs_kv_meta`
 /// while keeping the same contract. A missing key is distinct from a
 /// stored JSON `null`: [get] returns a [KvEntry] or null, never a bare
 /// nullable value that conflates the two.
 ///
-/// The Phase 5 engine (`src/kv/engine.dart`) implements this contract
+/// The engine in `src/kv/engine.dart` implements this contract
 /// directly on the managed connection: one write transaction per op,
-/// one sampled time per op, events in the same txn (plan §7).
+/// one sampled time per op, events in the same txn.
 library;
 
 import 'dart:typed_data';
@@ -23,7 +22,7 @@ import '../events.dart';
 const String defaultKvNamespace = 'default';
 
 /// Maximum UTF-8 byte length of a KV key. Longer keys are rejected with
-/// [ArgumentError] (bounded-everything, plan §4 invariant 5).
+/// [ArgumentError] (bounded).
 const int maxKvKeyBytes = 1024;
 
 /// Maximum encoded size of one KV value: UTF-8 JSON text in JSON
@@ -39,10 +38,9 @@ const int maxKvNamespaceBytes = 128;
 
 /// Optimistic-concurrency version of a KV entry: `(epoch, revision)`.
 ///
-/// Delete+recreate cannot satisfy an old token (ABA prevention, §7)
+/// Delete+recreate cannot satisfy an old token (ABA prevention)
 /// because the revision is monotonic per workspace.
 final class KvVersion {
-  /// Creates a version token.
   const KvVersion({required this.epoch, required this.revision});
 
   /// Workspace generation the revision belongs to.
@@ -64,7 +62,6 @@ final class KvVersion {
 
 /// A KV entry with its version and expiry.
 final class KvEntry {
-  /// Creates a KV entry.
   const KvEntry({
     required this.key,
     required this.value,
@@ -121,7 +118,7 @@ abstract interface class KvNamespace {
   /// sampled time. A non-positive [ttl] is an [ArgumentError]. In the
   /// default namespace [value] must be JSON-encodable; in named
   /// namespaces a [Uint8List] value is stored as binary and any other
-  /// JSON-encodable value as JSON (missing ≠ JSON null, §7). Returns
+  /// JSON-encodable value as JSON (missing ≠ JSON null). Returns
   /// the entry with its new version token.
   Future<KvEntry> set(String key, Object? value, {Duration? ttl});
 
@@ -145,7 +142,7 @@ abstract interface class KvNamespace {
   /// non-null token against an expired entry never matches). Returns
   /// the written entry, or null on precondition mismatch — including
   /// a token from another epoch, or one minted before delete+recreate
-  /// (ABA prevention, §7).
+  /// (ABA prevention).
   Future<KvEntry?> compareAndSwap(
     String key,
     KvVersion? expectedVersion,

@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Minimal Efs quickstart.
 ///
@@ -9,7 +8,7 @@
 ///
 /// Run from `packages/efs`:
 ///
-///     dart run example/quickstart.dart
+/// dart run example/quickstart.dart
 library;
 
 import 'dart:convert';

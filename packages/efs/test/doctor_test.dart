@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:convert';
 import 'dart:io';
@@ -9,7 +8,7 @@ import 'package:efs/efs.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-/// Doctor (`Workspace.doctor`, plan §6): a healthy workspace verifies
+/// Doctor (`Workspace.doctor`): a healthy workspace verifies
 /// clean in both tiers; deliberately corrupted copies (raw SQLite
 /// tampering between closes) surface stable finding codes.
 void main() {

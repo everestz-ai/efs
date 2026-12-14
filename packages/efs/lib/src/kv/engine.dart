@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Phase 5 KV engine (plan §7): default JSON namespace in the portable
+/// KV engine: default JSON namespace in the portable
 /// `kv_store` (+ `efs_kv_meta` rev/expiry), named namespaces in
 /// `efs_kv_extra` (JSON or binary per entry).
 ///
@@ -9,16 +8,16 @@
 ///
 /// * Missing ≠ JSON `null`: [KvEntry] presence carries that distinction.
 /// * One sampled time per op/txn (`WriteTxn.timeUs`): TTL expiry is
-///   evaluated at that instant everywhere — reads treat expired as
-///   absent before any sweeper runs, CAS against an expired entry only
-///   matches a null ("absent") expectation, and `sweepExpired` is the
-///   only path that emits `kv.expired` (no timer-at-expiry promise).
+/// evaluated at that instant everywhere — reads treat expired as
+/// absent before any sweeper runs, CAS against an expired entry only
+/// matches a null ("absent") expectation, and `sweepExpired` is the
+/// only path that emits `kv.expired` (no timer-at-expiry promise).
 /// * Version token = `(epoch, workspace revision)`: every write txn
-///   bumps the revision once, so delete+recreate can never reproduce
-///   an old token (ABA prevention). Legacy `kv_store` rows without
-///   `efs_kv_meta` read as revision 0 until next written.
+/// bumps the revision once, so delete+recreate can never reproduce
+/// an old token (ABA prevention). Legacy `kv_store` rows without
+/// `efs_kv_meta` read as revision 0 until next written.
 /// * Values are bounded ([maxKvValueBytes]) and validated before any
-///   write; binary (`Uint8List`) values are named-namespace only.
+/// write; binary (`Uint8List`) values are named-namespace only.
 library;
 
 import 'dart:convert';
@@ -232,7 +231,7 @@ final class KvEngine {
     }
   }
 
-  // ---- reads -----------------------------------------------------------
+  // reads
 
   /// Live entry for ([namespace], [key]) at [nowUs], or null when
   /// absent/expired. Caller owns any transaction.
@@ -441,7 +440,7 @@ final class KvEngine {
     });
   }
 
-  // ---- writes inside a caller transaction ------------------------------
+  // writes inside a caller transaction
 
   DateTime? _expiryDateTime(int? expiresUs) =>
       expiresUs == null ? null : dateTimeFromUs(expiresUs);
@@ -589,7 +588,7 @@ final class KvEngine {
     );
   }
 
-  // ---- standalone writes (own transaction each) -------------------------
+  // standalone writes (own transaction each)
 
   /// `set` in its own transaction; publishes a watch wake on commit.
   KvEntry set(

@@ -1,13 +1,12 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Phase 1 probe: qualify the actually-loaded SQLite build (plan §17 Q4).
+/// Qualifies the actually-loaded SQLite build.
 ///
 /// Prints the system library version/source id, confirms WAL mode on a
-/// real file, and exercises the online-backup path used by Phase 8
+/// real file, and exercises the online-backup path used by
 /// snapshots. Run with:
 ///
-///     dart run tool/sqlite_probe.dart
+/// dart run tool/sqlite_probe.dart
 ///
 /// The probe is a development diagnostic, not part of the public API.
 library;

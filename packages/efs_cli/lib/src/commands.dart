@@ -1,17 +1,14 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// CLI commands (plan §8).
+/// CLI commands.
 ///
 /// Implemented: `init`, `inspect`, the FS group
 /// (`ls/mkdir/cat/write/rm/tree/stat/cp/mv/ln/readlink`), the `kv`
-/// group, `timeline`, `doctor` (Phase 7), and the snapshot group
+/// group, `timeline`, `doctor`, and the snapshot group
 /// (`snapshot`/`fork`/`diff`/`gc` managed, `export`/`import`
-/// portable — Phase 8). Only `mount`/`unmount` remain
-/// [PlannedCommand] stubs (exit 78, Phase 11). Managed selection
-/// is `--workspace NAME --repo DIR`;
-/// until then `--workspace` is an explicit unsupported error, never a
-/// silent fallback. `--workspace` XOR `--db` is enforced everywhere.
+/// portable). Only `mount`/`unmount` remain [PlannedCommand]
+/// stubs (exit 78). Managed selection is `--workspace NAME --repo DIR`;
+/// `--workspace` XOR `--db` is enforced everywhere.
 library;
 
 import 'dart:convert';
@@ -57,11 +54,11 @@ abstract class EfsCommand extends Command<int> {
     }
   }
 
-  /// Returns the bare-mode `--db` file for this scaffold.
+  /// Returns the bare-mode `--db` file.
   ///
   /// Throws [UsageException] when neither selector is given, and an
   /// `unsupported` [EfsException] (exit 78) for managed `--workspace`
-  /// selection, which arrives in Phase 8.
+  /// selection: this helper supports bare mode only.
   String requireDbPath() {
     requireUnambiguousTarget();
     final db = dbOption;
@@ -81,7 +78,7 @@ abstract class EfsCommand extends Command<int> {
 
   /// Opens the bare-mode workspace for a command with an admin grant;
   /// the caller must close `efs` (try/finally). The CLI is a trusted
-  /// host process, so it issues itself full capabilities (plan §12).
+  /// host process, so it issues itself full capabilities.
   Future<({Efs efs, Workspace workspace})> openForCommand({
     bool readOnly = false,
   }) async {
@@ -105,8 +102,8 @@ abstract class EfsCommand extends Command<int> {
     }
   }
 
-  /// Raw byte streams and `--json` envelopes are mutually exclusive
-  /// (plan §8): `cat`/`write` refuse machine mode.
+  /// Raw byte streams and `--json` envelopes are mutually exclusive:
+  /// `cat`/`write` refuse machine mode.
   void refuseJsonForStream() {
     if (output.json) {
       throw UsageException(
@@ -193,7 +190,7 @@ abstract class EfsCommand extends Command<int> {
 
   /// Structured JSON view of an opened workspace. 64-bit-capable values
   /// (revision, chunk size) are decimal strings per the JSON DTO rule
-  /// (plan §5): `revision`/`chunkSize` here are small today but the
+  ///: `revision`/`chunkSize` here are small today but the
   /// encoding is pinned now.
   Map<String, Object?> workspaceJson(Efs efs) {
     final info = efs.info;
@@ -229,7 +226,6 @@ abstract class EfsCommand extends Command<int> {
 /// workspace (bare file or managed repository entry). Never
 /// overwrites (`alreadyExists`, exit 73).
 final class InitCommand extends EfsCommand {
-  /// Creates the init command.
   InitCommand(super.output);
 
   @override
@@ -306,7 +302,6 @@ final class InitCommand extends EfsCommand {
 /// `efs inspect --db FILE | --workspace NAME --repo DIR` — prints
 /// workspace identity/configuration. Read-only in effect.
 final class InspectCommand extends EfsCommand {
-  /// Creates the inspect command.
   InspectCommand(super.output);
 
   @override
@@ -336,7 +331,7 @@ final class InspectCommand extends EfsCommand {
   }
 }
 
-/// `efs kv get|set|delete|list|cas` — Phase 5 KV operations on the
+/// `efs kv get|set|delete|list|cas` — KV operations on the
 /// bare-mode database (`--db FILE`).
 ///
 /// Values: `set`/`cas` take a literal string value by default, or a
@@ -345,7 +340,6 @@ final class InspectCommand extends EfsCommand {
 /// Missing keys exit 66; CAS mismatches exit 75 (see `exit_codes.dart`).
 /// `--json` emits structured envelopes with string-encoded counters.
 final class KvCommand extends EfsCommand {
-  /// Creates the kv command.
   KvCommand(super.output) {
     argParser
       ..addOption(
@@ -653,7 +647,6 @@ void _writeStatText(CliOutput output, String path, FileStat stat) {
 
 /// `efs ls [PATH]` — list a virtual directory (default `/`).
 final class LsCommand extends EfsCommand {
-  /// Creates the ls command.
   LsCommand(super.output) {
     argParser
       ..addOption('cursor', valueHelp: 'CURSOR', help: 'List resume cursor.')
@@ -697,7 +690,7 @@ final class LsCommand extends EfsCommand {
             for (final entry in page.entries)
               {
                 'name': entry.name,
-                // 64-bit-capable counters are decimal strings (§5).
+                // 64-bit-capable counters are decimal strings.
                 'ino': '${entry.ino}',
                 'type': entry.type.name,
               },
@@ -722,7 +715,6 @@ final class LsCommand extends EfsCommand {
 
 /// `efs mkdir [-p] PATH` — create a virtual directory.
 final class MkdirCommand extends EfsCommand {
-  /// Creates the mkdir command.
   MkdirCommand(super.output) {
     argParser.addFlag(
       'parents',
@@ -762,7 +754,6 @@ final class MkdirCommand extends EfsCommand {
 
 /// `efs cat PATH` — stream a virtual file's raw bytes to stdout.
 final class CatCommand extends EfsCommand {
-  /// Creates the cat command.
   CatCommand(super.output);
 
   @override
@@ -794,9 +785,8 @@ final class CatCommand extends EfsCommand {
 ///
 /// Publication is the engine's staged atomic replace (new inode;
 /// existing handles/other hard links keep the old content). `--json`
-/// is refused: the input is a raw byte stream (plan §8).
+/// is refused: the input is a raw byte stream.
 final class WriteCommand extends EfsCommand {
-  /// Creates the write command.
   WriteCommand(super.output) {
     argParser.addFlag(
       'parents',
@@ -836,7 +826,6 @@ final class WriteCommand extends EfsCommand {
 
 /// `efs rm [-r] PATH` — remove a file, symlink, or tree.
 final class RmCommand extends EfsCommand {
-  /// Creates the rm command.
   RmCommand(super.output) {
     argParser.addFlag(
       'recursive',
@@ -876,7 +865,6 @@ final class RmCommand extends EfsCommand {
 
 /// `efs tree [PATH] [--max-depth N]` — indented recursive listing.
 final class TreeCommand extends EfsCommand {
-  /// Creates the tree command.
   TreeCommand(super.output) {
     argParser.addOption(
       'max-depth',
@@ -979,7 +967,6 @@ final class TreeCommand extends EfsCommand {
 
 /// `efs stat [--lstat] PATH` — print virtual file metadata.
 final class StatCommand extends EfsCommand {
-  /// Creates the stat command.
   StatCommand(super.output) {
     argParser.addFlag(
       'lstat',
@@ -1017,7 +1004,6 @@ final class StatCommand extends EfsCommand {
 
 /// `efs cp [-r] SRC DST` — copy within the virtual filesystem.
 final class CpCommand extends EfsCommand {
-  /// Creates the cp command.
   CpCommand(super.output) {
     argParser.addFlag(
       'recursive',
@@ -1059,7 +1045,6 @@ final class CpCommand extends EfsCommand {
 
 /// `efs mv SRC DST` — move/rename within the virtual filesystem.
 final class MvCommand extends EfsCommand {
-  /// Creates the mv command.
   MvCommand(super.output);
 
   @override
@@ -1090,7 +1075,6 @@ final class MvCommand extends EfsCommand {
 
 /// `efs ln SRC DST` — create a hard link.
 final class LnCommand extends EfsCommand {
-  /// Creates the ln command.
   LnCommand(super.output);
 
   @override
@@ -1121,7 +1105,6 @@ final class LnCommand extends EfsCommand {
 
 /// `efs readlink PATH` — print a symbolic link target.
 final class ReadlinkCommand extends EfsCommand {
-  /// Creates the readlink command.
   ReadlinkCommand(super.output);
 
   @override
@@ -1151,9 +1134,8 @@ final class ReadlinkCommand extends EfsCommand {
 }
 
 /// `efs timeline [--cursor C] [--limit N] [--run-id ID] [--name NAME]
-/// [--status STATUS]` — the tool-call audit timeline (plan §7).
+/// [--status STATUS]` — the tool-call audit timeline.
 final class TimelineCommand extends EfsCommand {
-  /// Creates the timeline command.
   TimelineCommand(super.output) {
     argParser
       ..addOption(
@@ -1261,7 +1243,6 @@ final class TimelineCommand extends EfsCommand {
 /// Exit 0 when the report is clean; 74 (I/O/integrity) when any
 /// error-severity finding exists. `--quick` runs the cheap tier.
 final class DoctorCommand extends EfsCommand {
-  /// Creates the doctor command.
   DoctorCommand(super.output) {
     argParser.addFlag(
       'quick',
@@ -1348,9 +1329,8 @@ Map<String, Object?> _artifactJson(SnapshotArtifact artifact) => {
 };
 
 /// `efs snapshot create|list|restore` — catalog snapshots in managed
-/// mode; bare mode supports `create --to FILE` only (Phase 8a/8b).
+/// mode; bare mode supports `create --to FILE` only.
 final class SnapshotCommand extends EfsCommand {
-  /// Creates the snapshot command.
   SnapshotCommand(super.output) {
     argParser.addOption(
       'to',
@@ -1484,9 +1464,8 @@ final class SnapshotCommand extends EfsCommand {
 }
 
 /// `efs fork SNAPSHOT NEW_WORKSPACE` — fork a managed workspace from
-/// a catalog snapshot (full copy until COW, Phase 9).
+/// a catalog snapshot (copy-on-write).
 final class ForkCommand extends EfsCommand {
-  /// Creates the fork command.
   ForkCommand(super.output);
 
   @override
@@ -1529,7 +1508,6 @@ final class ForkCommand extends EfsCommand {
 /// `efs diff SNAPSHOT` — diff a catalog snapshot against the current
 /// workspace state.
 final class DiffCommand extends EfsCommand {
-  /// Creates the diff command.
   DiffCommand(super.output);
 
   @override
@@ -1594,7 +1572,6 @@ final class DiffCommand extends EfsCommand {
 /// `efs gc [--dry-run]` — reclaim retired generations and
 /// unpublished candidates in the managed repository.
 final class GcCommand extends EfsCommand {
-  /// Creates the gc command.
   GcCommand(super.output) {
     argParser.addFlag(
       'dry-run',
@@ -1645,10 +1622,9 @@ final class GcCommand extends EfsCommand {
   }
 }
 
-/// `efs export --to FILE [--profile spec-0.4] [--lossy]` — portable
+/// `efs export --to FILE [--profile PROFILE] [--lossy]` — portable
 /// projection of the selected workspace (bare or managed).
 final class ExportCommand extends EfsCommand {
-  /// Creates the export command.
   ExportCommand(super.output) {
     argParser
       ..addOption(
@@ -1729,7 +1705,6 @@ final class ExportCommand extends EfsCommand {
 /// portable database into a new managed workspace file. Takes no
 /// `--db`/`--workspace` selection (the destination is the target).
 final class ImportCommand extends EfsCommand {
-  /// Creates the import command.
   ImportCommand(super.output) {
     argParser.addOption(
       'to',
@@ -1793,7 +1768,6 @@ final class ImportCommand extends EfsCommand {
 /// unsupported). Group commands (`kv`, `snapshot`) accept their
 /// subcommand words as arguments until the group exists.
 final class PlannedCommand extends EfsCommand {
-  /// Creates a planned command stub.
   PlannedCommand(super.output, this._name, this._description, this._message);
 
   final String _name;
@@ -1813,7 +1787,7 @@ final class PlannedCommand extends EfsCommand {
   }
 }
 
-/// All planned (phase-gated) commands, in contract order (plan §8).
+/// All planned (phase-gated) commands, in contract order.
 List<PlannedCommand> plannedCommands(CliOutput output) {
   PlannedCommand planned(
     String name,

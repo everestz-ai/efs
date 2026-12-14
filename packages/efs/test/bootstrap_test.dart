@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:io';
 
@@ -63,7 +62,7 @@ void main() {
       ]) {
         expect(tables, contains(table), reason: 'missing table $table');
       }
-      // COW tables landed with schema v2 (Phase 9).
+      // COW tables landed with schema v2.
       expect(tables, containsAll(['efs_branch', 'efs_content_ref']));
 
       final config = raw.select('SELECT key, value FROM fs_config');

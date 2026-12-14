@@ -1,5 +1,4 @@
-# Copyright 2026 the Efs authors
-# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 the everestz
 #
 # efs one-line installer for Windows (x64), per-user, no admin required.
 #

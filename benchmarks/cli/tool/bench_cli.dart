@@ -1,22 +1,21 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// CLI-to-CLI benchmark driver (plan §15).
+/// CLI-to-CLI benchmark driver.
 ///
 /// Times per-invocation wall clock of two compiled CLIs over their
 /// common surface:
 ///
 /// * `efs` — this repo's `dart build cli` bundle binary, bare mode
-///   (`--db FILE`), public CLI only.
+/// (`--db FILE`), public CLI only.
 /// * `agentfs` — the pinned upstream prebuilt release binary (direct
-///   database-path form, no agent-id registry lookup).
+/// database-path form, no agent-id registry lookup).
 ///
 /// Each repetition is a fresh process invocation, stdin fed / stdout
 /// drained to a counting sink (bytes + SHA-256 verified where the
 /// scenario has an expected payload), stderr counted. Repetitions
 /// interleave the two sides so thermal/AV drift hits both equally.
 /// Large seeded datasets (flat directories, 100k entries, multi-MiB
-/// files) are built by direct inserts into the portable spec-0.4
+/// files) are built by direct inserts into the portable
 /// tables after a CLI `init`, identically on both sides modulo each
 /// engine's observed `nlink` convention; seeding is setup, never
 /// timed. See benchmarks/cli/README.md for the full methodology and
@@ -25,11 +24,11 @@
 ///
 /// Usage (from the repo root; build both binaries first):
 ///
-///     dart build cli -t packages/efs_cli/bin/efs.dart -o <bundle-out>
-///     dart benchmarks/cli/tool/bench_cli.dart \
-///       --efs <bundle-out>/bundle/bin/efs.exe \
-///       --agentfs <path-to>/agentfs.exe \
-///       [--preset quick|standard|large] [--only a,b] [--keep-work]
+/// dart build cli -t packages/efs_cli/bin/efs.dart -o <bundle-out>
+/// dart benchmarks/cli/tool/bench_cli.dart \
+/// --efs <bundle-out>/bundle/bin/efs.exe \
+/// --agentfs <path-to>/agentfs.exe \
+/// [--preset quick|standard|large] [--only a,b] [--keep-work]
 library;
 
 import 'dart:async';
@@ -79,9 +78,7 @@ const _dirMode = 16877; // 0o040755
 const _fileMode = 33188; // 0o100644
 const _fixedTs = 1700000000;
 
-// ---------------------------------------------------------------------------
 // Configuration
-// ---------------------------------------------------------------------------
 
 final class BenchConfig {
   const new({
@@ -228,9 +225,7 @@ BenchConfig parseArgs(List<String> args) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Process invocation + recording
-// ---------------------------------------------------------------------------
 
 final class RawRun {
   const new({
@@ -405,9 +400,7 @@ final class Invoker {
   }
 }
 
-// ---------------------------------------------------------------------------
-// SQL seeding into the portable spec-0.4 tables (setup only, untimed)
-// ---------------------------------------------------------------------------
+// SQL seeding into the portable tables (setup only, untimed)
 
 /// Deterministic chunk content for seeded files: byte j of chunk i is
 /// a pure function of (i, j), so expected hashes are reproducible.
@@ -544,9 +537,7 @@ final class SqlSeeder {
 int dirNlink(String side, int directSubdirs) =>
     side == _efs ? 1 : 2 + directSubdirs;
 
-// ---------------------------------------------------------------------------
 // Benchmark driver
-// ---------------------------------------------------------------------------
 
 final class BenchDriver {
   new(this.config, this.invoker, this.recorder);
@@ -618,7 +609,7 @@ final class BenchDriver {
     };
   }
 
-  // -- Scenarios -------------------------------------------------------------
+  // Scenarios
 
   Future<void> scenarioVersion() async {
     await invoker.interleave(
@@ -1015,9 +1006,7 @@ final class BenchDriver {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Summary statistics + report
-// ---------------------------------------------------------------------------
 
 double _percentile(List<double> sortedAsc, double p) {
   if (sortedAsc.isEmpty) return 0;
@@ -1171,9 +1160,7 @@ String buildSummary(
   return b.toString();
 }
 
-// ---------------------------------------------------------------------------
 // main
-// ---------------------------------------------------------------------------
 
 Future<void> main(List<String> args) async {
   final BenchConfig config;

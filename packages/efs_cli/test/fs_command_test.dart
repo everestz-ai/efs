@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:convert';
 import 'dart:io';
@@ -111,7 +110,7 @@ void main() {
     expect(cli.bytes, [0, 255, 1, 254, ...utf8.encode('tail')]);
     expect(cli.out, isEmpty, reason: 'cat must not add line output');
 
-    // Raw streams refuse --json (plan §8 mutual exclusion).
+    // Raw streams refuse --json.
     code = await cli.run(['--json', '--db', dbPath, 'cat', '/bin.dat']);
     expect(code, exitUsage);
   });

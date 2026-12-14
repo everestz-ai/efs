@@ -1,10 +1,9 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// The canonical Dart FS engine (plan §4, Phases 3-4 slice).
+/// The canonical Dart FS engine.
 ///
-/// Runs directly on the workspace connection (the Phase 2 writer-isolate
-/// actor will wrap this same synchronous core; see `src/db/database.dart`).
+/// Runs directly on the workspace connection (see
+/// `src/db/database.dart`).
 /// Every mutation is one `BEGIN IMMEDIATE` transaction including its
 /// `efs_event` rows, inode/workspace revision bumps, and `efs_space`
 /// logical-byte accounting. Transaction bodies never `await`, so no
@@ -35,7 +34,7 @@ import 'path.dart';
 import 'resolver.dart';
 import 'types.dart';
 
-/// Maximum payload of one streaming/handle window (plan §4 bounded).
+/// Maximum payload of one streaming/handle window.
 const int maxWindowBytes = 1024 * 1024;
 
 /// Node cap for one recursive remove/copy atomic transaction.
@@ -49,7 +48,7 @@ const int stageWindowBytes = 256 * 1024;
 
 /// Sanity ceiling on a single file's logical size (quota arithmetic and
 /// dense zero-fill remain bounded by this; no workspace quota limit is
-/// configured in this slice, so logical bytes are tracked, not capped).
+/// configured, so logical bytes are tracked, not capped).
 const int maxFileSizeBytes = 1 << 48;
 
 String _randomHex(int byteCount) {
@@ -133,7 +132,7 @@ final class FsEngine implements VirtualFileSystem {
   final String _ownerId;
 
   /// COW base snapshot connection (read-only), or null for dense
-  /// workspaces. Owned by the caller via [onCloseBase] (Phase 9).
+  /// workspaces. Owned by the caller via [onCloseBase].
   final Database? _baseDb;
   final void Function()? _onCloseBase;
 
@@ -160,7 +159,7 @@ final class FsEngine implements VirtualFileSystem {
   bool get isClosed => _closed;
 
   /// Whether any file handle currently pins an inode (managed
-  /// restore fences on this: plan §9 restore settles handles first).
+  /// restore fences on this: restore settles handles first).
   bool get hasOpenHandles => _pins.values.any((count) => count > 0);
 
   /// Current generation epoch (cached once closed, including when the
@@ -188,7 +187,7 @@ final class FsEngine implements VirtualFileSystem {
   }
 
   /// Stops admission and drops handle pins. Idempotent. Unlinked
-  /// handle-pinned inodes become orphans for the Phase 2 startup sweep.
+  /// handle-pinned inodes become orphans for the startup sweep.
   /// Closes the COW base connection (owned via the attach callback).
   void close() {
     if (_closed) return;
@@ -245,7 +244,7 @@ final class FsEngine implements VirtualFileSystem {
   Uint8List? readResolvedChunk(int ino, int chunkIndex) =>
       _readResolvedChunk(_db, ino, chunkIndex);
 
-  // ---------------------------------------------------------------- tools
+  // tools
 
   void _checkOpen() {
     if (_closed) {
@@ -746,7 +745,7 @@ final class FsEngine implements VirtualFileSystem {
     }
   }
 
-  // ------------------------------------------------------------- metadata
+  // metadata
 
   @override
   Future<FileStat> stat(String path) async {
@@ -871,7 +870,7 @@ final class FsEngine implements VirtualFileSystem {
     });
   }
 
-  // ---------------------------------------------------------------- reads
+  // reads
 
   @override
   Future<Uint8List> readFile(
@@ -1021,7 +1020,7 @@ final class FsEngine implements VirtualFileSystem {
     }
   }
 
-  // --------------------------------------------------------------- writes
+  // writes
 
   @override
   Future<void> writeFile(
@@ -1303,7 +1302,7 @@ final class FsEngine implements VirtualFileSystem {
     }
   }
 
-  // --------------------------------------------------------------- handles
+  // handles
 
   @override
   Future<FileHandle> openFile(
@@ -1555,7 +1554,7 @@ final class FsEngine implements VirtualFileSystem {
     _reapIfUnpinned(ino);
   }
 
-  // ------------------------------------------------------------ structure
+  // structure
 
   @override
   Future<void> mkdir(
@@ -2076,7 +2075,7 @@ final class FsEngine implements VirtualFileSystem {
     }
   }
 
-  // ----------------------------------------------------------------- copy
+  // copy
 
   @override
   Future<void> copy(
@@ -2413,7 +2412,7 @@ final class FsEngine implements VirtualFileSystem {
     }
   }
 
-  // ----------------------------------------------------------------- temp
+  // temp
 
   void _validateTempPrefix(String prefix) {
     if (prefix.isEmpty ||
@@ -2646,7 +2645,7 @@ final class _FileHandleImpl implements FileHandle {
       _check();
       // Every handle write commits its own transaction before returning,
       // so there is never buffered data to flush. Durability is the
-      // workspace connection's configured mode (plan §6).
+      // workspace connection's configured mode.
     });
   }
 

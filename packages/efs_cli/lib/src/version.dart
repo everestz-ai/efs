@@ -1,8 +1,7 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// CLI version string. The pubspecs are the source of truth (plan §13
-/// single-source versioning); `test/version_test.dart` fails CI if this
+/// CLI version string. The pubspecs are the source of truth
+/// (single-source versioning); `test/version_test.dart` fails CI if this
 /// constant drifts from either package's `pubspec.yaml` `version:`.
 library;
 

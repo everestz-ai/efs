@@ -22,13 +22,13 @@ topics:
 environment:
   sdk: ^3.14.0
 
-# Dependency policy (plan §13): every direct dependency has a named use.
+# Dependency policy: every direct dependency has a named use.
 #   ffi     — memory allocation and UTF-8 conversion for system SQLite.
 #   crypto  — SHA-256 digests (migration checksums, snapshot/export).
 #   path    — host paths only (bare-mode DB location, repository dirs);
 #             never used for virtual-path resolution.
-# Deliberately NOT adopted yet: sqlite_async (benchmark candidate, plan
-# §15 selection gate), Pigeon (Phase 11 Flutter adapter only).
+# Not adopted: sqlite_async (benchmark candidate; adoption needs a
+# measured win), Pigeon (only for a future macOS Flutter adapter).
 dependencies:
   crypto: ^3.0.8
   ffi: ^2.2.0

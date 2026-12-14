@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:async';
 import 'dart:io';
@@ -201,7 +200,7 @@ void main() {
   test(
     'workspace watch interleaves FS and KV events in commit order',
     () async {
-      // Cross-engine: the FS engine (Phases 3-4) shares the event feed and
+      // Cross-engine: the FS engine shares the event feed and
       // the post-commit hub, so one cursor stream sees both domains.
       await ws.fs.writeFile('/note.txt', Uint8List.fromList([104, 105]));
       await ws.kv.set('k', 1);

@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Thin entrypoint trampoline for the `efs` executable.
 /// All logic lives in `lib/src/` (dart-build-cli-app pattern):

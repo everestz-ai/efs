@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 // Repo-root examples intentionally import the workspace member
 // package; the root pubspec is a virtual workspace package.
@@ -9,7 +8,7 @@
 ///
 /// Run from the repository root:
 ///
-///     dart run examples/managed_snapshots_cow.dart
+/// dart run examples/managed_snapshots_cow.dart
 ///
 /// Everything happens in a temp repository removed on exit.
 library;
@@ -45,7 +44,7 @@ Future<void> main() async {
   final repoPath = '${dir.path}/repo';
   final handles = <Future<void> Function()>[];
   try {
-    // --- Source workspace + catalog snapshot ------------------------
+    // Source workspace + catalog snapshot
     final src = await Efs.openWorkspace(
       repoPath,
       'alpha',
@@ -65,7 +64,7 @@ Future<void> main() async {
       'digest=${info.digest.substring(0, 12)}…',
     );
 
-    // --- COW fork: reads resolve through the sealed base ------------
+    // COW fork: reads resolve through the sealed base
     final fork = await ws.snapshots.checkout(info.id, workspaceName: 'beta');
     handles.add(fork.close);
     check(
@@ -119,7 +118,7 @@ Future<void> main() async {
     );
     await small.close();
 
-    // --- Diff on the fork (HEAD write + small.txt) --------------------
+    // Diff on the fork (HEAD write + small.txt)
     final diff = await fork.snapshots.diff(info.id);
     final changed = [
       for (final e in diff.entries) '${e.change.name} ${e.path}',
@@ -130,7 +129,7 @@ Future<void> main() async {
       'diff flags /big.bin content change',
     );
 
-    // --- Snapshot of the branch flattens to dense ---------------------
+    // Snapshot of the branch flattens to dense
     final flat = await fork.snapshots.create('flat');
     final view = await fork.snapshots.openView(flat.id);
     handles.add(view.close);
@@ -141,7 +140,7 @@ Future<void> main() async {
       'flattened branch snapshot carries the merged view',
     );
 
-    // --- Restore + gc on the source -----------------------------------
+    // Restore + gc on the source
     await ws.fs.writeFile('/big.bin', utf8.encode('overwritten'));
     await ws.snapshots.restore(info.id);
     final restoredWs = _admin(src);

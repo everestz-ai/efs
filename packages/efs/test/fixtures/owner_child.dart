@@ -1,14 +1,13 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Child-process fixture for the ownership tests (`ownership_test.dart`):
 /// opens a workspace, signals readiness through a file, then hangs until
 /// the parent kills it — simulating abrupt owner death (no close).
 ///
 /// Modes:
-/// * `hold`  — own the database and hang.
+/// * `hold` — own the database and hang.
 /// * `stage` — hang mid-`replaceFileStream` with a persisted stage row.
-/// * `run`   — hang with a pending audit run/call (Slice 2 recovery).
+/// * `run` — hang with a pending audit run/call.
 library;
 
 import 'dart:async';

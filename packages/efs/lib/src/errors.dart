@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Typed errors for the Efs public API.
 ///
@@ -9,11 +8,10 @@
 /// paths, raw SQL, credentials, or payloads.
 library;
 
-/// Stable error codes (plan §8).
+/// Stable error codes.
 ///
-/// The plan enumerates the filesystem/state codes; [unsupported] is an
-/// additive scaffold code for operations whose phase has not landed yet
-/// (recorded in docs/adr/0001-project-name-and-layout.md).
+/// [unsupported] covers operations that exist in the API contract
+/// but are not yet implemented.
 enum EfsErrorCode {
   /// The addressed virtual path (or bare-mode database file) does not exist.
   notFound,
@@ -65,14 +63,14 @@ enum EfsErrorCode {
 
   /// A commit was sent but its outcome could not be confirmed; the caller
   /// must resolve via receipt/inspection instead of assuming success or
-  /// failure (plan §6).
+  /// failure.
   outcomeUnknown,
 
-  /// The file is not a recognized/supported Efs or spec-0.4 database.
+  /// The file is not a recognized/supported database.
   unsupportedFormat,
 
-  /// The operation exists in the API contract but its roadmap phase has
-  /// not landed yet. Scaffold-phase code; always names the phase.
+  /// The operation exists in the API contract but is not yet
+  /// implemented; the message always names what is missing.
   unsupported,
 
   /// The database failed integrity or semantic validation.
@@ -87,8 +85,8 @@ final class EfsException implements Exception {
   /// Creates an exception with an explicit [code] and [message].
   const EfsException(this.code, this.message, {this.path, this.cause});
 
-  /// Creates an `unsupported` exception for a not-yet-landed phase surface.
-  /// [message] must name the planned phase (e.g. "arrives in Phase 3").
+  /// Creates an `unsupported` exception for a not-yet-implemented
+  /// operation. [message] must say what is missing.
   const EfsException.unsupported(this.message, {this.path})
     : code = EfsErrorCode.unsupported,
       cause = null;

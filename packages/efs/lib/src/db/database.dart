@@ -1,19 +1,18 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Managed-database bootstrap and detection (Phase 2, scaffold slice).
+/// Managed-database bootstrap and detection.
 ///
-/// Scope of this scaffold slice — deliberately narrow, per plan §16:
+/// Bootstrap is deliberately narrow:
 ///
 /// * detect-before-write: an existing file is classified (managed /
-///   portable-only / unknown / empty) *before* anything is written;
-///   unknown revisions are refused, never silently downgraded (§5.4);
+/// portable-only / unknown / empty) *before* anything is written;
+/// unknown revisions are refused, never silently downgraded;
 /// * fresh bare-mode bootstrap in ONE `BEGIN IMMEDIATE` transaction:
-///   portable + managed DDL, `fs_config`, root inode 1, `efs_space`,
-///   and the `efs_migration` row with a SHA-256 checksum of the DDL;
+/// portable + managed DDL, `fs_config`, root inode 1, `efs_space`,
+/// and the `efs_migration` row with a SHA-256 checksum of the DDL;
 /// * WAL + durability pragmas (default `synchronous=FULL`).
 ///
-/// Single-owner fencing (ADR-003): a writable file-backed open holds a
+/// Single-owner fencing (ADR-0002): a writable file-backed open holds a
 /// reserved transaction on a separate `<db>.owner` control file for the
 /// handle's lifetime, so a second writer — same process or another,
 /// including through a path alias — fails with `busy` instead of
@@ -23,8 +22,8 @@
 /// next owner then runs the bounded startup sweep that reaps dead-owner
 /// stages and unpinned nlink-0 inodes before the handle is usable.
 ///
-/// Not yet here (Phase 2 proper): the writer-isolate actor (ADR-002 —
-/// this scaffold opens the connection on the caller's isolate).
+/// The connection runs on the caller's isolate; a writer-isolate
+/// actor is future work.
 library;
 
 import 'dart:convert';
@@ -53,7 +52,7 @@ const int _sweepNodeLimit = 100000;
 
 /// The owner-control lock: a reserved `BEGIN IMMEDIATE` transaction on
 /// the separate `<db>.owner` SQLite file, held for the owner's lifetime
-/// (ADR-003). The row written inside the transaction is never committed
+/// (ADR-0002). The row written inside the transaction is never committed
 /// — closing rolls it back, and an abrupt death leaves a hot journal
 /// the next acquirer recovers, which is exactly the desired semantics:
 /// the lock is the transaction, not the row.
@@ -259,7 +258,7 @@ final class ManagedDatabase {
         if (latest != managedSchemaVersion) {
           if (latest == 1 && !options.readOnly && !isMemory) {
             // Small forward migration under exclusive ownership
-            // (plan §5.4): v1 -> v2 adds the COW tables.
+            //: v1 -> v2 adds the COW tables.
             _migrateToV2(database);
           } else {
             throw EfsException(
@@ -271,8 +270,8 @@ final class ManagedDatabase {
           }
         }
       } else if (_tableExists(database, 'fs_config')) {
-        // A spec-0.4-shaped file without managed extensions: never
-        // write-open it directly; validated import is Phase 8 (§5.4).
+        // A portable-shaped file without managed extensions: never
+        // write-open it directly; use validated import.
         throw const EfsException(
           EfsErrorCode.unsupportedFormat,
           'database uses the portable spec-0.4 profile without Efs managed '
@@ -309,7 +308,7 @@ final class ManagedDatabase {
   }
 
   /// Closes the connection, then releases ownership. Idempotent.
-  /// Shutdown order (plan §6): connections first, ownership last.
+  /// Shutdown order: connections first, ownership last.
   void close() {
     if (_closed) return;
     _closed = true;
@@ -344,7 +343,7 @@ final class ManagedDatabase {
     }
   }
 
-  /// Bounded startup sweep after ownership is acquired (plan §5.2/§6):
+  /// Bounded startup sweep after ownership is acquired:
   /// reap dead-owner `efs_stage` trees, then unpinned nlink-0 inodes
   /// (handle-pinned at the dead owner's death). Every existing stage
   /// at this point belongs to a dead owner — fencing proved no live

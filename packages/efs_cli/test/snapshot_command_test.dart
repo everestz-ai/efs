@@ -1,5 +1,4 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 import 'dart:convert';
 import 'dart:io';
@@ -9,7 +8,7 @@ import 'package:efs/efs.dart';
 import 'package:efs_cli/efs_cli.dart';
 import 'package:test/test.dart';
 
-/// CLI snapshot group (Phase 8b/8c): snapshot create/list/restore,
+/// CLI snapshot group: snapshot create/list/restore,
 /// fork, diff, gc, export/import — managed selection and bare paths.
 void main() {
   late Directory dir;

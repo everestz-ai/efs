@@ -1,17 +1,16 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// Virtual filesystem public types and the [VirtualFileSystem] /
-/// [FileHandle] contracts (plan §4, §8).
+/// [FileHandle] contracts.
 ///
-/// The implementation is `src/fs/engine.dart` (Phases 3-4), running on
-/// the Phase 2 connection until the writer-isolate actor lands.
+/// The implementation is `src/fs/engine.dart`, running on the
+/// workspace connection.
 library;
 
 import 'dart:typed_data';
 
 /// Kind of a virtual inode. Device/FIFO/socket inodes imported from
-/// foreign databases are reported as [other] and never activated (§4).
+/// foreign databases are reported as [other] and never activated.
 enum FileType {
   /// Regular file (`0100000`).
   regular,
@@ -34,7 +33,7 @@ const int defaultDirectoryMode = 493;
 
 /// Hard cap for `VirtualFileSystem.readFile` unless the caller passes a
 /// smaller (or explicitly larger, bounded) `maxBytes`. Streaming via
-/// `openRead` is the unbounded-size path (plan §4 bounded-everything).
+/// `openRead` is the unbounded-size path.
 const int maxReadFileBytes = 16 * 1024 * 1024;
 
 /// Immutable metadata snapshot of one inode (`fs_inode` + revision).
@@ -43,7 +42,6 @@ const int maxReadFileBytes = 16 * 1024 * 1024;
 /// never reused within a generation, and a generation change (restore)
 /// stales every handle and cursor.
 final class FileStat {
-  /// Creates a file stat snapshot.
   const FileStat({
     required this.generation,
     required this.ino,
@@ -144,7 +142,6 @@ final class FileStat {
 
 /// One directory entry from a [DirectoryPage].
 final class DirectoryEntry {
-  /// Creates a directory entry.
   const DirectoryEntry({
     required this.name,
     required this.ino,
@@ -178,7 +175,7 @@ final class DirectoryEntry {
 ///
 /// Pages are ordered by name (bytewise). A non-null [nextCursor] resumes
 /// after the last entry; if the directory's revision changed since the
-/// page was taken, a non-pinned cursor is invalidated (Phase 4).
+/// page was taken, a non-pinned cursor is invalidated.
 final class DirectoryPage {
   /// Creates a page from [entries] (copied unmodifiable).
   DirectoryPage({
@@ -200,7 +197,7 @@ final class DirectoryPage {
   bool get hasMore => nextCursor != null;
 }
 
-/// How a streaming read treats concurrent mutation (plan §4).
+/// How a streaming read treats concurrent mutation.
 enum ReadConsistency {
   /// Read through one pinned revision (time-limited pinned read view).
   /// A mutation during the stream does not corrupt the output; the view
@@ -284,7 +281,6 @@ final class OpenFileOptions {
 /// Partial metadata update for `VirtualFileSystem.setMetadata`.
 /// Null fields are left unchanged.
 final class MetadataUpdate {
-  /// Creates a metadata update.
   const MetadataUpdate({
     this.mode,
     this.uid,
@@ -311,7 +307,7 @@ final class MetadataUpdate {
 
 /// An open virtual file.
 ///
-/// Handles pin the *inode*, never the pathname (plan §4): unlink removes
+/// Handles pin the *inode*, never the pathname: unlink removes
 /// the dentry immediately while the inode stays alive through handles,
 /// and rename/replacement never retargets an open handle. Position
 /// operations are serialized per handle; [readAt]/[writeAt] do not move
@@ -349,18 +345,18 @@ abstract interface class FileHandle {
 
   /// Waits for preceding writes and reports the configured durability.
   /// In a reduced-durability workspace this is *not* a power-loss
-  /// guarantee (plan §6/§9).
+  /// guarantee.
   Future<void> flush();
 
   /// Releases the inode pin. Safe to call repeatedly.
   Future<void> close();
 }
 
-/// The virtual filesystem surface of a [Workspace] (plan §8).
+/// The virtual filesystem surface of a [Workspace].
 ///
 /// All paths are absolute virtual paths (`/`-rooted, `/`-separated);
 /// host paths are never accepted here. Every mutation is one SQLite
-/// transaction including its `efs_event` rows (Phase 3+).
+/// transaction including its `efs_event` rows.
 abstract interface class VirtualFileSystem {
   /// Metadata of the entry at [path], following a final symlink.
   Future<FileStat> stat(String path);

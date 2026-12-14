@@ -1,7 +1,6 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
-/// Durable change-feed subscriptions (plan §7 watch): commit-ordered
+/// Durable change-feed subscriptions: commit-ordered
 /// `(epoch, seq)` cursors over `efs_event`, woken post-commit.
 ///
 /// Delivery model: in-process commits publish a [WatchHub] wake; the
@@ -22,7 +21,7 @@ import '../db/txn.dart';
 import '../errors.dart';
 import '../events.dart';
 
-/// Bounded poll batch per wake (bounded-everything, §4 invariant 5).
+/// Bounded poll batch per wake.
 const int _watchBatchSize = 128;
 
 /// Fallback poll tick when no hub wake arrives.
@@ -75,11 +74,11 @@ final class EventFeed {
   /// KV-namespace invalidation feed. [since] null starts at the current
   /// high-water (live only); otherwise replays from that cursor.
   ///
-  /// Note: `efs_event` (schema v1, plan §5.2) has no namespace column,
+  /// Note: `efs_event` has no namespace column,
   /// so a named-namespace feed may include invalidations from other KV
   /// namespaces (all `domain == kv`, subject = the key in *its*
   /// namespace). Treat events as hints and re-read your keys — the
-  /// documented §7 contract.
+  /// documented contract.
   Stream<ChangeEvent> watchKv({EventCursor? since}) {
     return _stream(since, (event) => event.domain == ChangeDomain.kv);
   }

@@ -1,16 +1,15 @@
-// Copyright 2026 the Efs authors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 the everestz
 
 /// The public `Efs` entry point and the workspace implementation.
 ///
 /// `Efs.open` performs bare-mode open/bootstrap on the caller's isolate
-/// (see `src/db/database.dart` for the Phase 2 actor scope; single-owner
-/// fencing + startup sweep are implemented there).
-/// KV/TTL/CAS, atomic batches, and watch (Phase 5) are implemented by
+/// (see `src/db/database.dart`; single-owner fencing + startup sweep
+/// are implemented there).
+/// KV/TTL/CAS, atomic batches, and watch are implemented by
 /// the engines in `src/kv/engine.dart`, `src/workspace/batch.dart`, and
 /// `src/workspace/watch.dart`, sharing one connection and one watch
-/// hub per opened database. The filesystem engine (Phases 3-4) in
-/// `src/fs/engine.dart` and the audit engine (Phase 6) in
+/// hub per opened database. The filesystem engine in
+/// `src/fs/engine.dart` and the audit engine in
 /// `src/audit/engine.dart` share the same connection and hub. The
 /// snapshot surface implements bare-mode capture/restore-to-file and
 /// managed catalog operations (`src/snapshot/engine.dart`,
@@ -52,7 +51,7 @@ String _randomHex(int byteCount) {
   return buffer.toString();
 }
 
-/// Entry point for opening Efs workspaces (plan §8).
+/// Entry point for opening Efs workspaces.
 final class Efs {
   Efs._(this._database, this._openOptions, {this._repository});
 
@@ -63,7 +62,7 @@ final class Efs {
   // Engine set for the current generation. Replaced wholesale by a
   // managed restore's generation switch; Workspace objects obtained
   // before the switch keep the (now closed) old engine set and fail
-  // stale, which is exactly the restore fencing contract (§9).
+  // stale, which is exactly the restore fencing contract.
   late FsEngine _fsEngine;
   late KvEngine _kvEngine;
   late EventFeed _feed;
@@ -99,7 +98,7 @@ final class Efs {
   /// over [database], running dead-owner audit recovery when this
   /// handle acquired writable ownership. For COW generations this
   /// resolves and digest-verifies the immutable base artifact and
-  /// opens it read-only for inherited-chunk resolution (Phase 9).
+  /// opens it read-only for inherited-chunk resolution.
   Future<void> _attach(
     ManagedDatabase database, {
     ManagedRepository? repository,
@@ -215,9 +214,9 @@ final class Efs {
   /// database at host [path].
   ///
   /// Writable file-backed opens take single-owner fencing via the
-  /// `<db>.owner` control file (Phase 2 slice, ADR-003): a second
+  /// `<db>.owner` control file: a second
   /// writer fails with `busy`. The connection still lives on the
-  /// caller's isolate (writer actor is a later Phase 2 step).
+  /// caller's isolate.
   static Future<Efs> open(
     String path, [
     OpenOptions options = const OpenOptions(),
@@ -234,7 +233,7 @@ final class Efs {
   }
 
   /// Opens a workspace from a managed repository directory
-  /// (Phase 8b). [workspaceId] resolves by catalog id or by name.
+  ///. [workspaceId] resolves by catalog id or by name.
   ///
   /// With `OpenOptions.create`, a missing workspace is created: its
   /// first generation is bootstrapped and the catalog adopts that
@@ -319,8 +318,7 @@ final class Efs {
   /// Returns the workspace bound to [grant].
   ///
   /// Throws `permissionDenied` when the grant was issued for another
-  /// workspace. Capability enforcement per-operation lands with the
-  /// Phase 2 owner.
+  /// workspace. Capability enforcement is per-operation.
   Workspace workspace(WorkspaceGrant grant) {
     if (grant.workspaceId != _database.info.workspaceId) {
       throw const EfsException(
@@ -340,9 +338,9 @@ final class Efs {
     );
   }
 
-  /// Validated-reconstruction import (Phase 8c): builds a fresh
+  /// Validated-reconstruction import: builds a fresh
   /// managed workspace at [destinationPath] from the portable
-  /// `spec-0.4` database at [sourcePath] and opens it. Source DDL is
+  /// portable database at [sourcePath] and opens it. Source DDL is
   /// never executed; unknown/overlay/encrypted sources are refused
   /// with actionable errors. See [ImportReport] for dispositions
   /// (sparse holes materialized, SDK-dialect pending rows skipped).
@@ -366,10 +364,8 @@ final class Efs {
   }
 }
 
-/// Bare-mode workspace bound to one grant: FS/KV/audit/batches/watch
-/// are real (Phases 3-6 engines, capability-checked per operation);
-/// snapshots implement bare-mode capture/restore (Phase 8a) with the
-/// managed catalog surface still phase-gated.
+/// Bare-mode workspace bound to one grant: FS/KV/audit, batches,
+/// watch, and snapshots.
 final class _WorkspaceImpl implements Workspace {
   _WorkspaceImpl(
     this._database,
