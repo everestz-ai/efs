@@ -19,7 +19,9 @@ library;
 
 import 'dart:convert';
 
-import '../errors.dart';
+import 'package:efs/src/errors.dart';
+
+import 'package:meta/meta.dart';
 
 /// Maximum UTF-8 byte length of a single virtual name.
 const int maxVirtualNameBytes = 255;
@@ -33,8 +35,9 @@ const int maxVirtualPathBytes = 4096;
 /// `/` + components joined by `/`, without any trailing slash. The
 /// trailing-slash requirement ("must name a directory") is preserved
 /// separately in [trailingSlash] and participates in equality.
+@immutable
 final class VirtualPath {
-  const VirtualPath._(
+  const new _(
     this._value,
     this.components, {
     this.trailingSlash = false,
@@ -45,7 +48,7 @@ final class VirtualPath {
   /// Throws [EfsException] with code `invalidPath` on any violation.
   /// `.` and `..` components are accepted verbatim; they are interpreted
   /// by the resolver in the using transaction, never here.
-  factory VirtualPath.parse(String raw) {
+  factory parse(String raw) {
     EfsException invalid(String reason) =>
         EfsException(EfsErrorCode.invalidPath, reason);
 
@@ -77,7 +80,7 @@ final class VirtualPath {
       if (raw.length > 1) {
         throw invalid('virtual path contains an empty component');
       }
-      return const VirtualPath._('/', [], trailingSlash: false);
+      return const VirtualPath._('/', []);
     }
 
     final components = body.split('/');
@@ -88,7 +91,8 @@ final class VirtualPath {
       if (component == '.' || component == '..') continue; // resolver handles
       if (utf8.encode(component).length > maxVirtualNameBytes) {
         throw invalid(
-          'virtual name exceeds $maxVirtualNameBytes bytes: ${component.length} chars',
+          'virtual name exceeds $maxVirtualNameBytes bytes: '
+          '${component.length} chars',
         );
       }
     }

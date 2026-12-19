@@ -13,7 +13,7 @@ workspace:
   - packages/efs_cli
 
 dev_dependencies:
-  melos: ^8.11.0
+  melos: ^8.11.1
   very_good_analysis: ^11.1.0
 
 melos:

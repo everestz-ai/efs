@@ -21,7 +21,7 @@ final class CliOutput {
   ///
   /// [writeBytes]/[readStdin] carry raw byte streams (`cat`/`write`);
   /// they are injectable so binary round-trips test in-memory.
-  CliOutput({
+  new({
     void Function(String line)? writeOut,
     void Function(String line)? writeError,
     void Function(List<int> bytes)? writeBytes,

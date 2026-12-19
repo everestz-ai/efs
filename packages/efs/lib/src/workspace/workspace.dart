@@ -8,13 +8,13 @@
 /// sandbox and IDs alone are never authorization.
 library;
 
-import '../audit/audit.dart';
-import '../db/verify.dart' show DoctorMode, DoctorReport;
-import '../diagnostics.dart';
-import '../events.dart';
-import '../fs/types.dart';
-import '../kv/kv.dart';
-import '../snapshot/snapshot.dart';
+import 'package:efs/src/audit/audit.dart';
+import 'package:efs/src/db/verify.dart' show DoctorMode, DoctorReport;
+import 'package:efs/src/diagnostics.dart';
+import 'package:efs/src/events.dart';
+import 'package:efs/src/fs/types.dart';
+import 'package:efs/src/kv/kv.dart';
+import 'package:efs/src/snapshot/snapshot.dart';
 
 /// Durability mode of a workspace database.
 ///
@@ -52,7 +52,7 @@ enum Capability {
 /// An opaque per-workspace authorization grant issued by the trusted host.
 final class WorkspaceGrant {
   /// Creates a grant for [workspaceId] with [capabilities] (copied).
-  WorkspaceGrant({
+  new({
     required this.workspaceId,
     required Set<Capability> capabilities,
   }) : capabilities = Set.unmodifiable(capabilities);
@@ -78,7 +78,7 @@ final class WorkspaceGrant {
 /// any write.
 final class OpenOptions {
   /// Creates open options.
-  const OpenOptions({
+  const new({
     this.create = false,
     this.readOnly = false,
     this.durability = DurabilityMode.full,
@@ -123,7 +123,7 @@ final class OpenOptions {
 /// the live revision is exposed on `Workspace.revision`.
 final class WorkspaceInfo {
   /// Creates workspace info.
-  const WorkspaceInfo({
+  const new({
     required this.path,
     required this.workspaceId,
     required this.epoch,
@@ -173,12 +173,13 @@ final class WorkspaceInfo {
 /// transaction that applies the batch.
 sealed class BatchPrecondition {
   /// Base constructor for preconditions.
-  const BatchPrecondition();
+  const new();
 }
 
 /// Asserts the workspace revision still equals [revision].
 final class RevisionPrecondition extends BatchPrecondition {
-  const RevisionPrecondition(this.revision);
+  /// Requires the workspace revision to equal [revision].
+  const new(this.revision);
 
   /// Required current workspace revision.
   final int revision;
@@ -187,7 +188,8 @@ final class RevisionPrecondition extends BatchPrecondition {
 /// Asserts a KV entry still carries [expectedVersion]
 /// (null asserts absence). Prevents delete+recreate ABA.
 final class KvVersionPrecondition extends BatchPrecondition {
-  const KvVersionPrecondition(
+  /// Requires the KV entry [key] to carry [expectedVersion].
+  const new(
     this.key,
     this.expectedVersion, {
     this.namespace = 'default',
@@ -215,14 +217,14 @@ final class KvVersionPrecondition extends BatchPrecondition {
 /// have no command here — they commit in their own transactions.
 sealed class BatchCommand {
   /// Base constructor for batch commands.
-  const BatchCommand();
+  const new();
 }
 
 /// Upserts one KV entry (see `KvNamespace.set` for value rules).
 final class KvSetCommand extends BatchCommand {
   /// Creates a KV set command. [ttl] and [expiresAt] are mutually
   /// exclusive (both given is an [ArgumentError] at commit).
-  const KvSetCommand(
+  const new(
     this.key,
     this.value, {
     this.namespace = defaultKvNamespace,
@@ -256,7 +258,8 @@ final class KvSetCommand extends BatchCommand {
 /// conditional: mismatch (or absence/expiry) fails the whole batch with
 /// `conflict` instead of silently succeeding.
 final class KvDeleteCommand extends BatchCommand {
-  const KvDeleteCommand(
+  /// Creates a KV delete with an optional compare-and-swap guard.
+  const new(
     this.key, {
     this.namespace = defaultKvNamespace,
     this.expectedVersion,
@@ -272,7 +275,8 @@ final class KvDeleteCommand extends BatchCommand {
   /// Required current version, or null for unconditional delete.
   final KvVersion? expectedVersion;
 
-  /// Audit call to attribute this change to, or null (see [KvSetCommand.callId]).
+  /// Audit call to attribute this change to, or null (see
+  /// [KvSetCommand.callId]).
   final String? callId;
 }
 
@@ -282,7 +286,7 @@ final class KvDeleteCommand extends BatchCommand {
 /// with `conflict` and rolls back every command.
 final class KvCompareAndSwapCommand extends BatchCommand {
   /// Creates a KV CAS command. [ttl]/[expiresAt] as in [KvSetCommand].
-  const KvCompareAndSwapCommand(
+  const new(
     this.key,
     this.expectedVersion,
     this.newValue, {
@@ -310,7 +314,8 @@ final class KvCompareAndSwapCommand extends BatchCommand {
   /// Absolute expiry (UTC), alternative to [ttl].
   final DateTime? expiresAt;
 
-  /// Audit call to attribute this change to, or null (see [KvSetCommand.callId]).
+  /// Audit call to attribute this change to, or null (see
+  /// [KvSetCommand.callId]).
   final String? callId;
 }
 
@@ -318,7 +323,7 @@ final class KvCompareAndSwapCommand extends BatchCommand {
 /// for semantics; the bytes are held bounded by the caller).
 final class FsWriteFileCommand extends BatchCommand {
   /// Creates an FS write-file command for [path] with [bytes].
-  const FsWriteFileCommand(
+  const new(
     this.path,
     this.bytes, {
     this.options = const WriteFileOptions(),
@@ -341,7 +346,7 @@ final class FsWriteFileCommand extends BatchCommand {
 /// Directory creation inside a batch (see `VirtualFileSystem.mkdir`).
 final class FsMkdirCommand extends BatchCommand {
   /// Creates an FS mkdir command for [path].
-  const FsMkdirCommand(
+  const new(
     this.path, {
     this.parents = false,
     this.mode = defaultDirectoryMode,
@@ -364,7 +369,7 @@ final class FsMkdirCommand extends BatchCommand {
 /// Removal inside a batch (see `VirtualFileSystem.remove`).
 final class FsRemoveCommand extends BatchCommand {
   /// Creates an FS remove command for [path].
-  const FsRemoveCommand(this.path, {this.recursive = false, this.callId});
+  const new(this.path, {this.recursive = false, this.callId});
 
   /// Virtual path to remove.
   final String path;
@@ -379,7 +384,7 @@ final class FsRemoveCommand extends BatchCommand {
 /// Rename/move inside a batch (see `VirtualFileSystem.rename`).
 final class FsRenameCommand extends BatchCommand {
   /// Creates an FS rename command from [source] to [destination].
-  const FsRenameCommand(this.source, this.destination, {this.callId});
+  const new(this.source, this.destination, {this.callId});
 
   /// Existing virtual path.
   final String source;
@@ -394,7 +399,7 @@ final class FsRenameCommand extends BatchCommand {
 /// Copy inside a batch (see `VirtualFileSystem.copy`).
 final class FsCopyCommand extends BatchCommand {
   /// Creates an FS copy command from [source] to [destination].
-  const FsCopyCommand(
+  const new(
     this.source,
     this.destination, {
     this.recursive = false,
@@ -417,7 +422,7 @@ final class FsCopyCommand extends BatchCommand {
 /// Hard-link creation inside a batch (see `VirtualFileSystem.link`).
 final class FsLinkCommand extends BatchCommand {
   /// Creates an FS hard-link command from [source] to [destination].
-  const FsLinkCommand(this.source, this.destination, {this.callId});
+  const new(this.source, this.destination, {this.callId});
 
   /// Existing virtual path (final link not followed).
   final String source;
@@ -432,7 +437,7 @@ final class FsLinkCommand extends BatchCommand {
 /// Symlink creation inside a batch (see `VirtualFileSystem.symlink`).
 final class FsSymlinkCommand extends BatchCommand {
   /// Creates an FS symlink command at [path] with virtual [target].
-  const FsSymlinkCommand(this.target, this.path, {this.callId});
+  const new(this.target, this.path, {this.callId});
 
   /// Virtual target (may dangle).
   final String target;
@@ -447,7 +452,7 @@ final class FsSymlinkCommand extends BatchCommand {
 /// Metadata update inside a batch (see `VirtualFileSystem.setMetadata`).
 final class FsSetMetadataCommand extends BatchCommand {
   /// Creates an FS metadata command for [path].
-  const FsSetMetadataCommand(this.path, this.update, {this.callId});
+  const new(this.path, this.update, {this.callId});
 
   /// Virtual path to update (final symlink followed, as in `setMetadata`).
   final String path;
@@ -464,7 +469,8 @@ final class FsSetMetadataCommand extends BatchCommand {
 /// without one the generated id is unreferenceable within the batch
 /// (use standalone `audit.beginRun` when the id must escape).
 final class AuditBeginRunCommand extends BatchCommand {
-  const AuditBeginRunCommand({
+  /// Creates a batch-scoped audit run start.
+  const new({
     required this.agentId,
     required this.sessionId,
     this.parentRunId,
@@ -487,7 +493,7 @@ final class AuditBeginRunCommand extends BatchCommand {
 /// Begins a call inside a batch (see [AuditBeginRunCommand] for [id]).
 final class AuditBeginCallCommand extends BatchCommand {
   /// Creates an audit begin-call command in [runId].
-  const AuditBeginCallCommand(
+  const new(
     this.runId, {
     required this.name,
     this.parameters,
@@ -516,7 +522,7 @@ final class AuditBeginCallCommand extends BatchCommand {
 /// may have been begun standalone or earlier in this batch.
 final class AuditFinishCallCommand extends BatchCommand {
   /// Creates an audit finish-call command for [callId].
-  const AuditFinishCallCommand(
+  const new(
     this.callId, {
     required this.status,
     this.result,
@@ -543,7 +549,7 @@ final class AuditFinishCallCommand extends BatchCommand {
 /// Ends a run exactly once inside a batch.
 final class AuditEndRunCommand extends BatchCommand {
   /// Creates an audit end-run command for [runId].
-  const AuditEndRunCommand(this.runId, {required this.status, this.error});
+  const new(this.runId, {required this.status, this.error});
 
   /// Run to terminate.
   final String runId;
@@ -572,7 +578,7 @@ const Duration requestReceiptTtl = Duration(days: 7);
 /// fails with `conflict`.
 final class WriteBatch {
   /// Creates a batch carrying [preconditions] and [commands].
-  const WriteBatch({this.preconditions = const [], this.commands = const []});
+  const new({this.preconditions = const [], this.commands = const []});
 
   /// An empty batch (validates preconditions and commits nothing).
   static const WriteBatch empty = WriteBatch();
@@ -586,7 +592,8 @@ final class WriteBatch {
 
 /// Outcome of a successful `Workspace.commit`.
 final class CommitResult {
-  const CommitResult({
+  /// Creates the outcome of a successful commit.
+  const new({
     required this.txId,
     required this.revision,
     required this.lastEventSeq,

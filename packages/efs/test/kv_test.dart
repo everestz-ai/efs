@@ -24,7 +24,7 @@ void main() {
     ws = await openWorkspace(efs);
   });
 
-  tearDown(() async => efs.close());
+  tearDown(() => efs.close());
 
   group('default namespace JSON', () {
     test('set/get round-trips every JSON shape; missing != null', () async {
@@ -133,8 +133,8 @@ void main() {
           'list': [1],
         });
         final entry = (await ws.kv.get('m'))!;
-        (entry.value as Map<String, Object?>)['list'] = [999];
-        expect(((await ws.kv.get('m'))!.value as Map)['list'], [1]);
+        (entry.value! as Map<String, Object?>)['list'] = [999];
+        expect(((await ws.kv.get('m'))!.value! as Map)['list'], [1]);
       },
     );
   });
@@ -311,7 +311,7 @@ void main() {
       expect(await ws.kv.get('raw'), isNull, reason: 'default ns unaffected');
 
       // Binary copy isolation: mutating the returned bytes is harmless.
-      ((await ns.get('raw'))!.value as Uint8List)[0] = 99;
+      ((await ns.get('raw'))!.value! as Uint8List)[0] = 99;
       expect((await ns.get('raw'))!.value, Uint8List.fromList([0, 1, 2, 255]));
 
       await ns.delete('doc');
@@ -339,7 +339,8 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 90));
       expect(await ns.sweepExpired(), 1);
       expect(await ns.get('s1'), isNull);
-      // Default entry still physically present (reads absent) until swept there.
+      // Default entry still physically present (reads absent) until swept
+      // there.
       expect(await ws.kv.sweepExpired(), 1);
     });
   });
@@ -376,11 +377,11 @@ void main() {
       final created = await Efs.open(path, const OpenOptions(create: true));
       await created.close();
 
-      final raw = sqlite3.open(path);
-      raw.execute(
-        "INSERT INTO kv_store(key, value) VALUES ('legacy', '{\"x\":1}')",
-      );
-      raw.close();
+      sqlite3.open(path)
+        ..execute(
+          "INSERT INTO kv_store(key, value) VALUES ('legacy', '{\"x\":1}')",
+        )
+        ..close();
 
       final reopened = await Efs.open(path);
       final w = await openWorkspace(reopened);
@@ -407,7 +408,7 @@ void main() {
       final ro = await Efs.open(path, const OpenOptions(readOnly: true));
       final wr = await openWorkspace(ro);
       expect((await wr.kv.get('k'))!.value, 1);
-      Matcher readOnlyError = throwsA(
+      final readOnlyError = throwsA(
         isA<EfsException>().having(
           (e) => e.code,
           'code',

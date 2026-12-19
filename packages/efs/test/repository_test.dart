@@ -112,8 +112,7 @@ void main() {
     expect(await restored.fs.exists('/b.txt'), isFalse);
     expect((await restored.kv.get('k'))!.value, 'v1');
     final names = [
-      for (final e in (await restored.audit.timeline(limit: 100)).entries)
-        e.name,
+      for (final e in (await restored.audit.timeline()).entries) e.name,
     ];
     expect(names, contains('call.one'));
     final doctor = await restored.doctor();
@@ -213,7 +212,7 @@ void main() {
     await ws.fs.writeFile('/a.txt', utf8.encode('v2'));
 
     final view = await ws.snapshots.openView(info.name);
-    addTearDown(() => view.close());
+    addTearDown(view.close);
     expect(utf8.decode(await view.fs.readFile('/a.txt')), 'v1');
     await expectLater(
       view.fs.writeFile('/a.txt', utf8.encode('x')),
@@ -242,12 +241,12 @@ void main() {
       info.id,
       workspaceName: 'beta',
     );
-    addTearDown(() => forkWs.close());
+    addTearDown(forkWs.close);
     expect(forkWs.workspaceId, isNot(ws.workspaceId));
     expect(utf8.decode(await forkWs.fs.readFile('/a.txt')), 'v1');
     // Captured pending work was recorded interrupted in the fork on
     // open (ownership recovery), never silently dropped.
-    final page = await forkWs.audit.timeline(limit: 100);
+    final page = await forkWs.audit.timeline();
     expect(
       page.entries.any(
         (e) => e.name == 'call.pending' && e.status == AuditStatus.interrupted,
@@ -298,7 +297,7 @@ void main() {
     await ws.fs.writeFile('/content.txt', utf8.encode('after!'));
     await ws.fs.setMetadata(
       '/meta.txt',
-      MetadataUpdate(mode: 384, modified: DateTime.utc(2020, 1, 1)), // 0o600
+      MetadataUpdate(mode: 384, modified: DateTime.utc(2020)), // 0o600
     );
     await ws.fs.remove('/gone.txt');
     await ws.fs.writeFile('/new.txt', utf8.encode('new'));

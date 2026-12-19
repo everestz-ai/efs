@@ -14,14 +14,14 @@ final class Harness {
   final out = <String>[];
   final err = <String>[];
   final bytes = <int>[];
-  var stdinChunks = <Uint8List>[];
+  List<Uint8List> stdinChunks = <Uint8List>[];
 
   /// Runs one CLI invocation with fresh captures.
   Future<int> run(List<String> args) async {
     out.clear();
     err.clear();
     bytes.clear();
-    return runEfsCli(
+    return await runEfsCli(
       args,
       output: CliOutput(
         writeOut: out.add,
@@ -88,9 +88,9 @@ void main() {
     code = await cli.run(['--json', '--db', dbPath, 'ls', '/a']);
     expect(code, 0, reason: cli.err.join('\n'));
     final json = jsonDecode(cli.out.single) as Map<String, Object?>;
-    final entries = json['entries'] as List<Object?>;
+    final entries = json['entries']! as List<Object?>;
     expect(entries, hasLength(1));
-    final entry = entries.single as Map<String, Object?>;
+    final entry = entries.single! as Map<String, Object?>;
     expect(entry['name'], 'b');
     expect(entry['type'], 'directory');
     expect(entry['ino'], isA<String>());
@@ -190,10 +190,10 @@ void main() {
     expect(code, 0, reason: cli.err.join('\n'));
     final json = jsonDecode(cli.out.single) as Map<String, Object?>;
     expect(json['highWaterSeq'], isA<String>());
-    final entries = json['entries'] as List<Object?>;
+    final entries = json['entries']! as List<Object?>;
     expect(entries, isNotEmpty);
     expect(
-      (entries.first as Map<String, Object?>)['seq'],
+      (entries.first! as Map<String, Object?>)['seq'],
       isA<String>(),
     );
 

@@ -31,7 +31,7 @@ void main() {
 
     expect(row['text'], 'é\u0000🌍');
     expect(row['bytes'], hasLength(blob.length));
-    expect((row['bytes'] as Uint8List).first, 17);
+    expect((row['bytes']! as Uint8List).first, 17);
     expect(row['number'], -0x8000000000000000);
     expect(row['real'], 1.25);
     expect(empty['text'], '');
@@ -72,8 +72,9 @@ void main() {
       );
       expect(File(path).existsSync(), isFalse);
     }
-    final writer = Database.open(path)..execute('CREATE TABLE t (x INTEGER)');
-    writer.close();
+    Database.open(path)
+      ..execute('CREATE TABLE t (x INTEGER)')
+      ..close();
     final reader = Database.open(path, mode: OpenMode.readOnly);
     addTearDown(reader.close);
     expect(
@@ -94,8 +95,9 @@ void main() {
         writer.select('PRAGMA journal_mode = WAL').single.values.single,
         'wal',
       );
-      writer.execute('CREATE TABLE t (x INTEGER)');
-      writer.execute('INSERT INTO t VALUES (1)');
+      writer
+        ..execute('CREATE TABLE t (x INTEGER)')
+        ..execute('INSERT INTO t VALUES (1)');
       final reader = Database.open(path, mode: OpenMode.readWrite);
       addTearDown(reader.close);
       reader.execute('BEGIN');
@@ -109,8 +111,9 @@ void main() {
         () => contender.execute('BEGIN IMMEDIATE'),
         throwsA(isA<SqliteException>().having((e) => e.resultCode, 'code', 5)),
       );
-      writer.execute('UPDATE t SET x = 2');
-      writer.execute('COMMIT');
+      writer
+        ..execute('UPDATE t SET x = 2')
+        ..execute('COMMIT');
       final destination = Database.openInMemory();
       addTearDown(destination.close);
       await reader.backupTo(destination);

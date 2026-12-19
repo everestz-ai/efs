@@ -32,12 +32,12 @@ void main() {
     ws = await openWorkspace(efs);
   });
 
-  tearDown(() async => efs.close());
+  tearDown(() => efs.close());
 
   test('replays committed history from cursor 0 in commit order', () async {
     await ws.kv.set('a', 1);
     await ws.commit(
-      WriteBatch(commands: [KvSetCommand('b', 2), KvDeleteCommand('a')]),
+      const WriteBatch(commands: [KvSetCommand('b', 2), KvDeleteCommand('a')]),
     );
     await ws.kv.set('c', 3, ttl: const Duration(milliseconds: 30));
     await Future<void>.delayed(const Duration(milliseconds: 70));
@@ -154,10 +154,10 @@ void main() {
     await created.close();
 
     // Simulate retention pruning: drop early events, advance the floor.
-    final raw = sqlite3.open(path);
-    raw.execute('DELETE FROM efs_event WHERE seq <= 1');
-    raw.execute('UPDATE efs_space SET event_floor = 1');
-    raw.close();
+    sqlite3.open(path)
+      ..execute('DELETE FROM efs_event WHERE seq <= 1')
+      ..execute('UPDATE efs_space SET event_floor = 1')
+      ..close();
 
     final reopened = await Efs.open(path);
     final w2 = await openWorkspace(reopened);

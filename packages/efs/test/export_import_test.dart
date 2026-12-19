@@ -151,22 +151,81 @@ void main() {
     bool sdkDialect = false,
     bool overlay = false,
   }) {
-    final raw = sqlite3.open(exportPath, mode: OpenMode.readWriteCreate);
-    for (final statement in [
+    final raw = sqlite3.open(exportPath);
+    [
       'CREATE TABLE fs_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
-      'CREATE TABLE fs_inode (ino INTEGER PRIMARY KEY AUTOINCREMENT, mode INTEGER NOT NULL, nlink INTEGER NOT NULL DEFAULT 0, uid INTEGER NOT NULL DEFAULT 0, gid INTEGER NOT NULL DEFAULT 0, size INTEGER NOT NULL DEFAULT 0, atime INTEGER NOT NULL, mtime INTEGER NOT NULL, ctime INTEGER NOT NULL, rdev INTEGER NOT NULL DEFAULT 0, atime_nsec INTEGER NOT NULL DEFAULT 0, mtime_nsec INTEGER NOT NULL DEFAULT 0, ctime_nsec INTEGER NOT NULL DEFAULT 0)',
-      'CREATE TABLE fs_dentry (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, parent_ino INTEGER NOT NULL, ino INTEGER NOT NULL, UNIQUE (parent_ino, name))',
-      'CREATE TABLE fs_data (ino INTEGER NOT NULL, chunk_index INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (ino, chunk_index))',
+      '''
+CREATE TABLE fs_inode (
+  ino INTEGER PRIMARY KEY AUTOINCREMENT,
+  mode INTEGER NOT NULL,
+  nlink INTEGER NOT NULL DEFAULT 0,
+  uid INTEGER NOT NULL DEFAULT 0,
+  gid INTEGER NOT NULL DEFAULT 0,
+  size INTEGER NOT NULL DEFAULT 0,
+  atime INTEGER NOT NULL,
+  mtime INTEGER NOT NULL,
+  ctime INTEGER NOT NULL,
+  rdev INTEGER NOT NULL DEFAULT 0,
+  atime_nsec INTEGER NOT NULL DEFAULT 0,
+  mtime_nsec INTEGER NOT NULL DEFAULT 0,
+  ctime_nsec INTEGER NOT NULL DEFAULT 0
+)''',
+      '''
+CREATE TABLE fs_dentry (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  parent_ino INTEGER NOT NULL,
+  ino INTEGER NOT NULL,
+  UNIQUE (parent_ino, name)
+)''',
+      '''
+CREATE TABLE fs_data (
+  ino INTEGER NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  PRIMARY KEY (ino, chunk_index)
+)''',
       'CREATE TABLE fs_symlink (ino INTEGER PRIMARY KEY, target TEXT NOT NULL)',
-      'CREATE TABLE kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, created_at INTEGER DEFAULT (unixepoch()), updated_at INTEGER DEFAULT (unixepoch()))',
+      '''
+CREATE TABLE kv_store (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  created_at INTEGER DEFAULT (unixepoch()),
+  updated_at INTEGER DEFAULT (unixepoch())
+)''',
       if (sdkDialect)
-        'CREATE TABLE tool_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, parameters TEXT, result TEXT, error TEXT, started_at INTEGER NOT NULL, completed_at INTEGER NOT NULL, duration_ms INTEGER NOT NULL, status TEXT)'
+        '''
+CREATE TABLE tool_calls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  parameters TEXT,
+  result TEXT,
+  error TEXT,
+  started_at INTEGER NOT NULL,
+  completed_at INTEGER NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  status TEXT
+)'''
       else
-        'CREATE TABLE tool_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, parameters TEXT, result TEXT, error TEXT, started_at INTEGER NOT NULL, completed_at INTEGER NOT NULL, duration_ms INTEGER NOT NULL)',
-      if (overlay) 'CREATE TABLE fs_whiteout (path TEXT PRIMARY KEY, parent_path TEXT NOT NULL, created_at INTEGER NOT NULL)',
-    ]) {
-      raw.execute(statement);
-    }
+        '''
+CREATE TABLE tool_calls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  parameters TEXT,
+  result TEXT,
+  error TEXT,
+  started_at INTEGER NOT NULL,
+  completed_at INTEGER NOT NULL,
+  duration_ms INTEGER NOT NULL
+)''',
+      if (overlay)
+        '''
+CREATE TABLE fs_whiteout (
+  path TEXT PRIMARY KEY,
+  parent_path TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+)''',
+    ].forEach(raw.execute);
     raw.execute(
       "INSERT INTO fs_config VALUES ('schema_version','0.4'),('chunk_size',?)",
       ['$chunkSize'],
@@ -177,13 +236,15 @@ void main() {
       [now, now, now],
     );
     final payload = Uint8List.fromList(List.generate(9000, (i) => i % 241));
-    raw.execute(
-      'INSERT INTO fs_inode VALUES (2, 33188, 1, 0, 0, 9000, ?, ?, ?, 0, 0, 0, 0)',
-      [now, now, now],
-    );
-    raw.execute(
-      "INSERT INTO fs_dentry(name, parent_ino, ino) VALUES ('big.bin', 1, 2)",
-    );
+    raw
+      ..execute(
+        'INSERT INTO fs_inode '
+        'VALUES (2, 33188, 1, 0, 0, 9000, ?, ?, ?, 0, 0, 0, 0)',
+        [now, now, now],
+      )
+      ..execute(
+        "INSERT INTO fs_dentry(name, parent_ino, ino) VALUES ('big.bin', 1, 2)",
+      );
     final chunkCount = (9000 + chunkSize - 1) ~/ chunkSize;
     for (var i = 0; i < chunkCount; i++) {
       if (sparse && i == 1) continue; // hole: zeros on import
@@ -196,17 +257,24 @@ void main() {
     }
     raw.execute("INSERT INTO kv_store(key, value) VALUES ('k', '42')");
     if (sdkDialect) {
-      raw.execute(
-        "INSERT INTO tool_calls(name, parameters, result, error, started_at, completed_at, duration_ms, status) VALUES ('done.tool', NULL, '\"r\"', NULL, ?, ?, 5, 'completed')",
-        [now, now],
-      );
-      raw.execute(
-        "INSERT INTO tool_calls(name, parameters, result, error, started_at, completed_at, duration_ms, status) VALUES ('pending.tool', NULL, NULL, NULL, ?, ?, 0, 'pending')",
-        [now, now],
-      );
+      raw
+        ..execute(
+          'INSERT INTO tool_calls(name, parameters, result, error, '
+          'started_at, completed_at, duration_ms, status) '
+          "VALUES ('done.tool', NULL, '\"r\"', NULL, ?, ?, 5, 'completed')",
+          [now, now],
+        )
+        ..execute(
+          'INSERT INTO tool_calls(name, parameters, result, error, '
+          'started_at, completed_at, duration_ms, status) '
+          "VALUES ('pending.tool', NULL, NULL, NULL, ?, ?, 0, 'pending')",
+          [now, now],
+        );
     } else {
       raw.execute(
-        "INSERT INTO tool_calls(name, parameters, result, error, started_at, completed_at, duration_ms) VALUES ('done.tool', NULL, '\"r\"', NULL, ?, ?, 5)",
+        'INSERT INTO tool_calls(name, parameters, result, error, '
+        'started_at, completed_at, duration_ms) '
+        "VALUES ('done.tool', NULL, '\"r\"', NULL, ?, ?, 5)",
         [now, now],
       );
     }
@@ -221,7 +289,7 @@ void main() {
 
   test('import rechunks foreign chunk sizes (8192 -> 4096)', () async {
     buildPortableSource(chunkSize: 8192);
-    final (efs: imported, report: report) = await Efs.importDatabase(
+    final (efs: imported, :report) = await Efs.importDatabase(
       exportPath,
       importPath,
     );
@@ -234,7 +302,7 @@ void main() {
 
   test('import materializes sparse holes as zeros', () async {
     buildPortableSource(chunkSize: 4096, sparse: true);
-    final (efs: imported, report: report) = await Efs.importDatabase(
+    final (efs: imported, :report) = await Efs.importDatabase(
       exportPath,
       importPath,
     );
@@ -249,7 +317,7 @@ void main() {
 
   test('SDK-dialect pending rows are skipped and reported', () async {
     buildPortableSource(chunkSize: 4096, sdkDialect: true);
-    final (efs: imported, report: report) = await Efs.importDatabase(
+    final (efs: imported, :report) = await Efs.importDatabase(
       exportPath,
       importPath,
     );

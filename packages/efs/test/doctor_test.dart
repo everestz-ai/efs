@@ -77,7 +77,7 @@ void main() {
       const OpenOptions(readOnly: true),
     );
     addTearDown(efs.close);
-    return admin(efs).doctor(mode: mode);
+    return await admin(efs).doctor(mode: mode);
   }
 
   Set<String> codes(DoctorReport report) =>
@@ -122,7 +122,9 @@ void main() {
   test('a missing chunk is a density error', () async {
     await seed();
     tamper(
-      'DELETE FROM fs_data WHERE ino = (SELECT ino FROM fs_inode WHERE ino > 1 AND (mode & 61440) = 32768 LIMIT 1) AND chunk_index = 0',
+      'DELETE FROM fs_data WHERE ino = '
+      '(SELECT ino FROM fs_inode WHERE ino > 1 '
+      'AND (mode & 61440) = 32768 LIMIT 1) AND chunk_index = 0',
     );
     final report = await doctorOf();
     expect(report.ok, isFalse);
@@ -133,7 +135,7 @@ void main() {
     await seed();
     tamper(
       'UPDATE fs_inode SET nlink = 9 WHERE ino = '
-      '(SELECT ino FROM fs_dentry WHERE name = \'hello.txt\')',
+      "(SELECT ino FROM fs_dentry WHERE name = 'hello.txt')",
     );
     final report = await doctorOf();
     expect(report.ok, isFalse);
@@ -143,7 +145,8 @@ void main() {
   test('a dentry to a missing inode is reported', () async {
     await seed();
     tamper(
-      "INSERT INTO fs_dentry (name, parent_ino, ino) VALUES ('ghost', 1, 999999)",
+      'INSERT INTO fs_dentry (name, parent_ino, ino) '
+      "VALUES ('ghost', 1, 999999)",
     );
     final report = await doctorOf();
     expect(report.ok, isFalse);
@@ -170,8 +173,8 @@ void main() {
   test('a symlink row on a regular file is reported', () async {
     await seed();
     tamper(
-      'INSERT INTO fs_symlink (ino, target) SELECT ino, \'/x\' FROM fs_inode '
-      'WHERE ino = (SELECT ino FROM fs_dentry WHERE name = \'hello.txt\')',
+      "INSERT INTO fs_symlink (ino, target) SELECT ino, '/x' FROM fs_inode "
+      "WHERE ino = (SELECT ino FROM fs_dentry WHERE name = 'hello.txt')",
     );
     final report = await doctorOf();
     expect(report.ok, isFalse);

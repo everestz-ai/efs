@@ -56,7 +56,10 @@ const Set<String> defaultRedactedAuditKeys = {
 /// Audit payloads are ordinary SQLite records: redaction limits casual
 /// secret retention, it does not make rows tamper-proof.
 final class AuditRedactionPolicy {
-  const AuditRedactionPolicy({
+  /// Creates a redaction policy. [redactedKeys] defaults to
+  /// [defaultRedactedAuditKeys], [maxPayloadBytes] to 16 KiB, and
+  /// [replacement] to `[redacted]`.
+  const new({
     this.redactedKeys = defaultRedactedAuditKeys,
     this.maxPayloadBytes = 16384,
     this.replacement = '[redacted]',
@@ -94,7 +97,7 @@ final class AuditRedactionPolicy {
                 : redact(entry.value),
         };
       case Uint8List():
-        return {'\$binaryBase64': base64Encode(value)};
+        return {r'$binaryBase64': base64Encode(value)};
       case List():
         return [for (final element in value) redact(element)];
       default:
@@ -138,7 +141,8 @@ enum TimelineKind {
 /// One row of the stable audit timeline, ordered by the common audit
 /// sequence (`efs_audit_order.seq`).
 final class TimelineEntry {
-  const TimelineEntry({
+  /// Creates one audit timeline row.
+  const new({
     required this.seq,
     required this.kind,
     required this.id,
@@ -179,10 +183,10 @@ final class TimelineEntry {
 /// high-water" stably even if terminals arrive mid-query.
 final class TimelinePage {
   /// Creates a page from [entries] (copied unmodifiable).
-  TimelinePage({
+  new({
     required List<TimelineEntry> entries,
-    this.nextCursor,
     required this.highWaterSeq,
+    this.nextCursor,
   }) : entries = List.unmodifiable(entries);
 
   /// Entries in this page, ordered by audit sequence.

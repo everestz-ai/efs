@@ -35,7 +35,7 @@ void main() {
     fs = ws.fs;
   });
 
-  tearDown(() async => efs.close());
+  tearDown(() => efs.close());
 
   group('basics', () {
     test('mkdir, write, read, stat, list round trip', () async {
@@ -109,11 +109,11 @@ void main() {
       expect(textOf(await fs.readFile('/p/q/r.txt')), 'deep');
 
       await expectLater(
-        fs.mkdir('/x/y/z/nope', parents: false),
+        fs.mkdir('/x/y/z/nope'),
         completes,
       );
       await expectLater(
-        fs.mkdir('/missing/also', parents: false),
+        fs.mkdir('/missing/also'),
         efsCode(EfsErrorCode.notFound),
       );
     });
@@ -328,7 +328,7 @@ void main() {
     });
 
     test('remove: empty enforcement and recursive trees', () async {
-      await fs.mkdir('/t', parents: false);
+      await fs.mkdir('/t');
       await fs.mkdir('/t/sub');
       await fs.writeFile('/t/sub/f', bytesOf('x'));
       await fs.symlink('/t/sub/f', '/t/link');
@@ -828,15 +828,13 @@ void main() {
       final windows = <Uint8List>[];
       final gotFirst = Completer<void>();
       late StreamSubscription<Uint8List> sub;
-      sub = fileWs.fs
-          .openRead('/snap', consistency: ReadConsistency.snapshot)
-          .listen((w) {
-            windows.add(w);
-            if (!gotFirst.isCompleted) {
-              sub.pause();
-              gotFirst.complete();
-            }
-          });
+      sub = fileWs.fs.openRead('/snap').listen((w) {
+        windows.add(w);
+        if (!gotFirst.isCompleted) {
+          sub.pause();
+          gotFirst.complete();
+        }
+      });
       addTearDown(sub.cancel);
       await gotFirst.future;
       await fileWs.fs.writeFile('/snap', bytesOf('overwritten'));
@@ -870,13 +868,13 @@ void main() {
         await f.remove('/c');
 
         var raw = sqlite3.open(dbPath);
-        var space = raw.select('SELECT logical_bytes FROM efs_space');
+        final space = raw.select('SELECT logical_bytes FROM efs_space');
         expect(
           space.first['logical_bytes'],
           10000,
           reason: 'reachable files counted once per inode; symlink excluded',
         );
-        var data = raw.select(
+        final data = raw.select(
           'SELECT chunk_index, length(data) AS n FROM fs_data WHERE ino = ? '
           'ORDER BY chunk_index',
           [(await f.stat('/a')).ino],

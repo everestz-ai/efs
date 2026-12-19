@@ -24,7 +24,7 @@ void main() {
     );
   });
 
-  tearDown(() async => efs.close());
+  tearDown(() => efs.close());
 
   test('workspace identity comes from efs_space', () {
     expect(workspace.workspaceId, efs.info.workspaceId);

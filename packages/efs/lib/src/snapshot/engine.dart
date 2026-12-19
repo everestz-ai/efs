@@ -27,24 +27,23 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:efs/src/db/database.dart';
+import 'package:efs/src/db/schema.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/db/verify.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/events.dart';
+import 'package:efs/src/fs/chunks.dart';
+import 'package:efs/src/fs/engine.dart';
+import 'package:efs/src/fs/types.dart';
+import 'package:efs/src/kv/engine.dart';
+import 'package:efs/src/kv/kv.dart';
+import 'package:efs/src/snapshot/repository.dart';
+import 'package:efs/src/snapshot/snapshot.dart';
+import 'package:efs/src/workspace/efs.dart';
+import 'package:efs/src/workspace/workspace.dart';
 import 'package:path/path.dart' as p;
-
-import '../db/database.dart';
-import '../db/schema.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart';
-import '../db/verify.dart';
-import '../errors.dart';
-import '../events.dart';
-import '../fs/chunks.dart';
-import '../fs/engine.dart';
-import '../fs/types.dart';
-import '../kv/engine.dart';
-import '../kv/kv.dart';
-import '../workspace/efs.dart';
-import '../workspace/workspace.dart';
-import 'repository.dart';
-import 'snapshot.dart';
 
 String _randomHex(int byteCount) {
   final random = Random.secure();
@@ -105,10 +104,17 @@ String _canonicalJson(Object? value) => switch (value) {
   null => 'null',
   bool() || int() || double() || String() => jsonEncode(value),
   List() => '[${value.map(_canonicalJson).join(',')}]',
-  Map() =>
-    '{${(value.keys.map((k) => '$k').toList()..sort()).map((k) => '${jsonEncode(k)}:${_canonicalJson(value[k])}').join(',')}}',
+  Map() => _canonicalMap(value),
   _ => jsonEncode('$value'),
 };
+
+String _canonicalMap<K, V>(Map<K, V> value) {
+  final keys = [for (final key in value.keys) '$key']..sort();
+  final entries = [
+    for (final key in keys) '${jsonEncode(key)}:${_canonicalJson(value[key])}',
+  ];
+  return '{${entries.join(',')}}';
+}
 
 typedef _ScannedEntry = ({
   FileType type,
@@ -177,7 +183,7 @@ int _auditHighWater(Database db) {
   final rows = db.select(
     'SELECT COALESCE(MAX(seq), 0) AS n FROM efs_audit_order',
   );
-  return rows.first['n'] as int;
+  return rows.first['n']! as int;
 }
 
 void _deleteWhereIn(Database db, String table, String column, Set<int> ids) {
@@ -200,20 +206,20 @@ void _sealDatabase(Database db) {
     // Collect stage subtrees (roots + everything reachable below).
     final stageRoots = <int>{
       for (final row in db.select('SELECT root_ino FROM efs_stage'))
-        row['root_ino'] as int,
+        row['root_ino']! as int,
     };
     if (stageRoots.isNotEmpty) {
       final sub = <int>{};
       final collected = db
           .select(
-            'WITH RECURSIVE sub(ino) AS ('
+            'WITH RECURSIVE sub(ino) AS ( '
             'SELECT root_ino FROM efs_stage '
             'UNION '
             'SELECT d.ino FROM fs_dentry d JOIN sub s '
-            'ON d.parent_ino = s.ino'
+            'ON d.parent_ino = s.ino '
             ') SELECT ino FROM sub',
           )
-          .map((row) => row['ino'] as int)
+          .map((row) => row['ino']! as int)
           .toSet();
       sub.addAll(collected);
       // Stage rows reference their roots (FK): remove them before the
@@ -230,7 +236,7 @@ void _sealDatabase(Database db) {
     // Handle-only inodes (nlink 0 and unstaged) never appear in views.
     final orphaned = <int>{
       for (final row in db.select('SELECT ino FROM fs_inode WHERE nlink = 0'))
-        row['ino'] as int,
+        row['ino']! as int,
     };
     if (orphaned.isNotEmpty) {
       _deleteWhereIn(db, 'fs_data', 'ino', orphaned);
@@ -238,8 +244,9 @@ void _sealDatabase(Database db) {
       _deleteWhereIn(db, 'efs_inode_rev', 'ino', orphaned);
       _deleteWhereIn(db, 'fs_inode', 'ino', orphaned);
     }
-    db.execute('DELETE FROM efs_request_receipt');
-    db.execute('COMMIT');
+    db
+      ..execute('DELETE FROM efs_request_receipt')
+      ..execute('COMMIT');
   } on Object {
     try {
       db.execute('ROLLBACK');
@@ -262,9 +269,9 @@ void _materializeCow(Database destDb, Database baseDb, int chunkSize) {
   destDb.execute('BEGIN IMMEDIATE');
   try {
     for (final row in refs) {
-      final ino = row['ino'] as int;
-      final baseIno = row['base_ino'] as int;
-      final inherit = row['inherit_bytes'] as int;
+      final ino = row['ino']! as int;
+      final baseIno = row['base_ino']! as int;
+      final inherit = row['inherit_bytes']! as int;
       final chunkCount = inherit == 0
           ? 0
           : (inherit + chunkSize - 1) ~/ chunkSize;
@@ -282,19 +289,21 @@ void _materializeCow(Database destDb, Database baseDb, int chunkSize) {
           [
             ino,
             idx,
-            remaining < baseChunk.length
-                ? Uint8List.sublistView(baseChunk, 0, remaining)
-                : baseChunk,
+            if (remaining < baseChunk.length)
+              Uint8List.sublistView(baseChunk, 0, remaining)
+            else
+              baseChunk,
           ],
         );
       }
     }
-    destDb.execute('DELETE FROM efs_content_ref');
-    destDb.execute('DELETE FROM efs_branch');
-    destDb.execute(
-      "UPDATE efs_space SET profile = 'dense' WHERE singleton = 1",
-    );
-    destDb.execute('COMMIT');
+    destDb
+      ..execute('DELETE FROM efs_content_ref')
+      ..execute('DELETE FROM efs_branch')
+      ..execute(
+        "UPDATE efs_space SET profile = 'dense' WHERE singleton = 1",
+      )
+      ..execute('COMMIT');
   } on Object {
     try {
       destDb.execute('ROLLBACK');
@@ -309,7 +318,8 @@ void _materializeCow(Database destDb, Database baseDb, int chunkSize) {
 /// restore plus managed-repository catalog operations
 /// when a [ManagedRepository] is attached.
 final class SnapshotEngine implements Snapshots {
-  SnapshotEngine(
+  /// Creates a snapshot engine over one managed connection.
+  new(
     this._database, {
     this._fsEngine,
     this._kvEngine,
@@ -347,7 +357,7 @@ final class SnapshotEngine implements Snapshots {
     }
     final db = _database.database;
     final staged = db.select('SELECT COUNT(*) AS n FROM efs_stage');
-    if ((staged.first['n'] as int) > 0) {
+    if ((staged.first['n']! as int) > 0) {
       throw const EfsException(
         EfsErrorCode.busy,
         'workspace has in-flight staged writes',
@@ -361,8 +371,8 @@ final class SnapshotEngine implements Snapshots {
       'SELECT COUNT(*) AS n FROM efs_call c WHERE NOT EXISTS '
       '(SELECT 1 FROM efs_call_end e WHERE e.call_id = c.id)',
     );
-    if ((pendingRuns.first['n'] as int) > 0 ||
-        (pendingCalls.first['n'] as int) > 0) {
+    if ((pendingRuns.first['n']! as int) > 0 ||
+        (pendingCalls.first['n']! as int) > 0) {
       throw const EfsException(
         EfsErrorCode.busy,
         'workspace has active audit runs or calls',
@@ -450,7 +460,7 @@ final class SnapshotEngine implements Snapshots {
       );
     }
     _ensureParentDir(path);
-    return _captureTo(path);
+    return await _captureTo(path);
   }
 
   /// Capture core shared by bare and managed paths. [path] must not
@@ -464,9 +474,9 @@ final class SnapshotEngine implements Snapshots {
       Database? destDb;
       try {
         // Pin the boundary on a dedicated read connection.
-        aux = Database.open(currentPath, mode: OpenMode.readOnly);
-        aux.execute('PRAGMA busy_timeout = 5000');
-        aux.execute('BEGIN');
+        aux = Database.open(currentPath, mode: OpenMode.readOnly)
+          ..execute('PRAGMA busy_timeout = 5000')
+          ..execute('BEGIN');
         final pinnedSpace = readSpace(aux);
         final pinnedAudit = _auditHighWater(aux);
         final capturedAt = DateTime.fromMicrosecondsSinceEpoch(
@@ -474,8 +484,7 @@ final class SnapshotEngine implements Snapshots {
           isUtc: true,
         );
 
-        destDb = Database.open(tempPath, mode: OpenMode.readWriteCreate);
-        destDb.execute('PRAGMA foreign_keys = ON');
+        destDb = Database.open(tempPath)..execute('PRAGMA foreign_keys = ON');
         // Single-step copy through the pinned read snapshot.
         await aux.backupTo(destDb);
         try {
@@ -508,15 +517,16 @@ final class SnapshotEngine implements Snapshots {
           );
         }
         _sealDatabase(destDb);
-        final report = runDoctor(destDb, mode: DoctorMode.deep);
+        final report = runDoctor(destDb);
         if (!report.ok) {
           throw const EfsException(
             EfsErrorCode.corrupt,
             'sealed snapshot failed verification',
           );
         }
-        destDb.execute('PRAGMA journal_mode = DELETE');
-        destDb.close();
+        destDb
+          ..execute('PRAGMA journal_mode = DELETE')
+          ..close();
         destDb = null;
 
         final sealed = await _publish(tempPath, path);
@@ -655,7 +665,6 @@ final class SnapshotEngine implements Snapshots {
     try {
       final artifactReport = runDoctor(
         artifact.database,
-        mode: DoctorMode.deep,
       );
       if (!artifactReport.ok) {
         throw const EfsException(
@@ -673,12 +682,12 @@ final class SnapshotEngine implements Snapshots {
       final artifactEventFloor = artifactSpace.eventFloor;
       final artifactMaxEvent = maxEventSeq(artifact.database);
 
-      destDb = Database.open(tempPath, mode: OpenMode.readWriteCreate);
-      destDb.execute('PRAGMA busy_timeout = 5000');
-      // FKs off during the cross-database audit copy (insert order
-      // across parent/child tables is not topological); the deep
-      // doctor pass below re-validates every reference.
-      destDb.execute('PRAGMA foreign_keys = OFF');
+      destDb = Database.open(tempPath)
+        ..execute('PRAGMA busy_timeout = 5000')
+        // FKs off during the cross-database audit copy (insert order
+        // across parent/child tables is not topological); the deep
+        // doctor pass below re-validates every reference.
+        ..execute('PRAGMA foreign_keys = OFF');
       // The sealed artifact is immutable during the single-step copy.
       await artifact.database.backupTo(destDb);
       _sealDatabase(destDb);
@@ -690,21 +699,22 @@ final class SnapshotEngine implements Snapshots {
         // metadata, not file bytes.
         destDb.execute('BEGIN IMMEDIATE');
         try {
-          destDb.execute(
-            'INSERT INTO efs_branch(singleton, base_snapshot_id, '
-            'base_digest) VALUES (1, ?, ?)',
-            [cowBase.snapshotId, cowBase.digest],
-          );
-          destDb.execute(
-            'INSERT INTO efs_content_ref(ino, base_ino, inherit_bytes) '
-            'SELECT ino, ino, size FROM fs_inode '
-            'WHERE (mode & 61440) = 32768',
-          );
-          destDb.execute(
-            "UPDATE efs_space SET profile = 'cow' WHERE singleton = 1",
-          );
-          destDb.execute('DELETE FROM fs_data');
-          destDb.execute('COMMIT');
+          destDb
+            ..execute(
+              'INSERT INTO efs_branch(singleton, base_snapshot_id, '
+              'base_digest) VALUES (1, ?, ?)',
+              [cowBase.snapshotId, cowBase.digest],
+            )
+            ..execute(
+              'INSERT INTO efs_content_ref(ino, base_ino, inherit_bytes) '
+              'SELECT ino, ino, size FROM fs_inode '
+              'WHERE (mode & 61440) = 32768',
+            )
+            ..execute(
+              "UPDATE efs_space SET profile = 'cow' WHERE singleton = 1",
+            )
+            ..execute('DELETE FROM fs_data')
+            ..execute('COMMIT');
         } on Object {
           try {
             destDb.execute('ROLLBACK');
@@ -731,7 +741,7 @@ final class SnapshotEngine implements Snapshots {
             final srcRows = destDb.select(
               'SELECT COALESCE(MAX(seq), 0) AS n FROM src.efs_audit_order',
             );
-            auditSeq = srcRows.first['n'] as int;
+            auditSeq = srcRows.first['n']! as int;
             for (final table in [
               'efs_audit_change',
               'efs_call_end',
@@ -743,56 +753,60 @@ final class SnapshotEngine implements Snapshots {
             ]) {
               destDb.execute('DELETE FROM $table');
             }
-            destDb.execute(
-              'INSERT INTO efs_audit_order(seq) '
-              'SELECT seq FROM src.efs_audit_order ORDER BY seq',
-            );
-            destDb.execute(
-              'INSERT INTO tool_calls'
-              '(id, name, parameters, result, error, started_at, '
-              'completed_at, duration_ms) '
-              'SELECT id, name, parameters, result, error, started_at, '
-              'completed_at, duration_ms FROM src.tool_calls ORDER BY id',
-            );
-            destDb.execute(
-              'INSERT INTO efs_run(id, owner_id, agent_id, session_id, '
-              'parent_run_id, started_us, seq) '
-              'SELECT id, owner_id, agent_id, session_id, parent_run_id, '
-              'started_us, seq FROM src.efs_run',
-            );
-            destDb.execute(
-              'INSERT INTO efs_run_end(run_id, status, ended_us, error_json, seq) '
-              'SELECT run_id, status, ended_us, error_json, seq '
-              'FROM src.efs_run_end',
-            );
-            destDb.execute(
-              'INSERT INTO efs_call(id, run_id, parent_call_id, name, '
-              'params_json, started_us, seq) '
-              'SELECT id, run_id, parent_call_id, name, params_json, '
-              'started_us, seq FROM src.efs_call',
-            );
-            destDb.execute(
-              'INSERT INTO efs_call_end(call_id, status, ended_us, elapsed_us, '
-              'result_json, error_json, usage_json, cost_minor_units, currency, '
-              'portable_id, seq) '
-              'SELECT call_id, status, ended_us, elapsed_us, result_json, '
-              'error_json, usage_json, cost_minor_units, currency, portable_id, '
-              'seq FROM src.efs_call_end',
-            );
-            destDb.execute(
-              'INSERT INTO efs_audit_change(call_id, tx_id, ordinal, detail_json) '
-              'SELECT call_id, tx_id, ordinal, detail_json '
-              'FROM src.efs_audit_change',
-            );
-            // Fresh feed for the new generation: retain nothing from the
-            // snapshot, advance the floor past everything it contained.
-            destDb.execute('DELETE FROM efs_event');
-            destDb.execute(
-              'UPDATE efs_space SET epoch = ?, workspace_id = ?, '
-              'event_floor = ? WHERE singleton = 1',
-              [newEpoch, targetWorkspaceId, floor],
-            );
-            destDb.execute('COMMIT');
+            destDb
+              ..execute(
+                'INSERT INTO efs_audit_order(seq) '
+                'SELECT seq FROM src.efs_audit_order ORDER BY seq',
+              )
+              ..execute(
+                'INSERT INTO tool_calls '
+                '(id, name, parameters, result, error, started_at, '
+                'completed_at, duration_ms) '
+                'SELECT id, name, parameters, result, error, started_at, '
+                'completed_at, duration_ms FROM src.tool_calls ORDER BY id',
+              )
+              ..execute(
+                'INSERT INTO efs_run(id, owner_id, agent_id, session_id, '
+                'parent_run_id, started_us, seq) '
+                'SELECT id, owner_id, agent_id, session_id, parent_run_id, '
+                'started_us, seq FROM src.efs_run',
+              )
+              ..execute(
+                'INSERT INTO efs_run_end '
+                '(run_id, status, ended_us, error_json, seq) '
+                'SELECT run_id, status, ended_us, error_json, seq '
+                'FROM src.efs_run_end',
+              )
+              ..execute(
+                'INSERT INTO efs_call(id, run_id, parent_call_id, name, '
+                'params_json, started_us, seq) '
+                'SELECT id, run_id, parent_call_id, name, params_json, '
+                'started_us, seq FROM src.efs_call',
+              )
+              ..execute(
+                'INSERT INTO efs_call_end '
+                '(call_id, status, ended_us, elapsed_us, result_json, '
+                'error_json, usage_json, cost_minor_units, currency, '
+                'portable_id, seq) '
+                'SELECT call_id, status, ended_us, elapsed_us, result_json, '
+                'error_json, usage_json, cost_minor_units, currency, '
+                'portable_id, seq FROM src.efs_call_end',
+              )
+              ..execute(
+                'INSERT INTO efs_audit_change '
+                '(call_id, tx_id, ordinal, detail_json) '
+                'SELECT call_id, tx_id, ordinal, detail_json '
+                'FROM src.efs_audit_change',
+              )
+              // Fresh feed for the new generation: retain nothing from the
+              // snapshot, advance the floor past everything it contained.
+              ..execute('DELETE FROM efs_event')
+              ..execute(
+                'UPDATE efs_space SET epoch = ?, workspace_id = ?, '
+                'event_floor = ? WHERE singleton = 1',
+                [newEpoch, targetWorkspaceId, floor],
+              )
+              ..execute('COMMIT');
           } on Object {
             try {
               destDb.execute('ROLLBACK');
@@ -810,13 +824,14 @@ final class SnapshotEngine implements Snapshots {
         destDb.execute('BEGIN IMMEDIATE');
         try {
           auditSeq = _auditHighWater(destDb);
-          destDb.execute('DELETE FROM efs_event');
-          destDb.execute(
-            'UPDATE efs_space SET epoch = ?, workspace_id = ?, '
-            'event_floor = ? WHERE singleton = 1',
-            [newEpoch, targetWorkspaceId, floor],
-          );
-          destDb.execute('COMMIT');
+          destDb
+            ..execute('DELETE FROM efs_event')
+            ..execute(
+              'UPDATE efs_space SET epoch = ?, workspace_id = ?, '
+              'event_floor = ? WHERE singleton = 1',
+              [newEpoch, targetWorkspaceId, floor],
+            )
+            ..execute('COMMIT');
         } on Object {
           try {
             destDb.execute('ROLLBACK');
@@ -829,18 +844,18 @@ final class SnapshotEngine implements Snapshots {
 
       // One restore/checkout event in the new generation (bumps revision).
       final revision = runWriteTxn(destDb, (txn) {
-        txn.bumpRevision();
-        txn.insertEvent(
-          domain: ChangeDomain.workspace,
-          kind: eventKind,
-          subject: 'sha256:${snapshotSealed.digest}',
-        );
+        txn
+          ..bumpRevision()
+          ..insertEvent(
+            domain: ChangeDomain.workspace,
+            kind: eventKind,
+            subject: 'sha256:${snapshotSealed.digest}',
+          );
         return txn.revision;
       });
 
       final report = runDoctor(
         destDb,
-        mode: DoctorMode.deep,
         cow: cowBase != null,
       );
       if (!report.ok) {
@@ -849,8 +864,9 @@ final class SnapshotEngine implements Snapshots {
           'restored workspace failed verification',
         );
       }
-      destDb.execute('PRAGMA journal_mode = DELETE');
-      destDb.close();
+      destDb
+        ..execute('PRAGMA journal_mode = DELETE')
+        ..close();
       destDb = null;
       artifact.close();
 
@@ -1328,9 +1344,7 @@ final class SnapshotEngine implements Snapshots {
         _deleteQuietly(repository.snapshotPath(row.fileName));
         repository.deleteSnapshot(row.id);
       }
-      for (final path in candidates) {
-        _deleteQuietly(path);
-      }
+      candidates.forEach(_deleteQuietly);
       for (final generation in retired) {
         final path = repository.generationPath(generation.fileName);
         _deleteQuietly(path);
@@ -1383,7 +1397,7 @@ final class SnapshotEngine implements Snapshots {
       );
     }
     final db = _database.database;
-    int countOf(String sql) => (db.select(sql).first['n'] as int);
+    int countOf(String sql) => db.select(sql).first['n']! as int;
     final omitted = <String, int>{};
     final namedKv = countOf('SELECT COUNT(*) AS n FROM efs_kv_extra');
     if (namedKv > 0) omitted['named-kv-entries'] = namedKv;
@@ -1406,7 +1420,7 @@ final class SnapshotEngine implements Snapshots {
     );
     if (pendingRuns > 0) omitted['pending-runs'] = pendingRuns;
     final nonProjected = countOf(
-      "SELECT COUNT(*) AS n FROM efs_call_end "
+      'SELECT COUNT(*) AS n FROM efs_call_end '
       "WHERE status IN ('cancelled', 'interrupted')",
     );
     if (nonProjected > 0) omitted['non-projected-terminals'] = nonProjected;
@@ -1422,12 +1436,9 @@ final class SnapshotEngine implements Snapshots {
     final tempPath = _tempSiblingFor(path);
     Database? destDb;
     try {
-      destDb = Database.open(tempPath, mode: OpenMode.readWriteCreate);
-      destDb.execute('BEGIN IMMEDIATE');
+      destDb = Database.open(tempPath)..execute('BEGIN IMMEDIATE');
       try {
-        for (final statement in portableDdl) {
-          destDb.execute(statement);
-        }
+        portableDdl.forEach(destDb.execute);
         destDb.execute(
           'INSERT INTO fs_config(key, value) VALUES (?, ?), (?, ?)',
           [
@@ -1441,20 +1452,20 @@ final class SnapshotEngine implements Snapshots {
           // Excluded: stage subtrees + handle-only (nlink-0) inodes.
           final excluded = <int>{
             for (final row in db.select(
-              'WITH RECURSIVE sub(ino) AS ('
+              'WITH RECURSIVE sub(ino) AS ( '
               'SELECT root_ino FROM efs_stage '
               'UNION '
               'SELECT d.ino FROM fs_dentry d JOIN sub s '
-              'ON d.parent_ino = s.ino'
+              'ON d.parent_ino = s.ino '
               ') SELECT ino FROM sub',
             ))
-              row['ino'] as int,
+              row['ino']! as int,
             for (final row in db.select(
               'SELECT ino FROM fs_inode WHERE nlink = 0',
             ))
-              row['ino'] as int,
+              row['ino']! as int,
           };
-          final inodeCols =
+          const inodeCols =
               'ino, mode, nlink, uid, gid, size, atime, mtime, ctime, '
               'rdev, atime_nsec, mtime_nsec, ctime_nsec';
           final regularInos = <int>[];
@@ -1462,7 +1473,7 @@ final class SnapshotEngine implements Snapshots {
           for (final row in db.select(
             'SELECT $inodeCols FROM fs_inode ORDER BY ino',
           )) {
-            final ino = row['ino'] as int;
+            final ino = row['ino']! as int;
             if (excluded.contains(ino)) continue;
             destDb!.execute(
               'INSERT INTO fs_inode($inodeCols) '
@@ -1483,17 +1494,17 @@ final class SnapshotEngine implements Snapshots {
                 row['ctime_nsec'],
               ],
             );
-            if (((row['mode'] as int) & 0xF000) == 0x8000) {
+            if (((row['mode']! as int) & 0xF000) == 0x8000) {
               regularInos.add(ino);
-              regularSizes[ino] = row['size'] as int;
+              regularSizes[ino] = row['size']! as int;
             }
           }
           for (final row in db.select(
             'SELECT name, parent_ino, ino FROM fs_dentry '
             'ORDER BY parent_ino, name',
           )) {
-            if (excluded.contains(row['ino'] as int) ||
-                excluded.contains(row['parent_ino'] as int)) {
+            if (excluded.contains(row['ino']! as int) ||
+                excluded.contains(row['parent_ino']! as int)) {
               continue;
             }
             destDb!.execute(
@@ -1502,7 +1513,7 @@ final class SnapshotEngine implements Snapshots {
             );
           }
           for (final row in db.select('SELECT ino, target FROM fs_symlink')) {
-            if (excluded.contains(row['ino'] as int)) continue;
+            if (excluded.contains(row['ino']! as int)) continue;
             destDb!.execute(
               'INSERT INTO fs_symlink(ino, target) VALUES (?, ?)',
               [row['ino'], row['target']],
@@ -1543,11 +1554,11 @@ final class SnapshotEngine implements Snapshots {
                   [
                     ino,
                     row['chunk_index'],
-                    Uint8List.fromList(row['data'] as List<int>),
+                    Uint8List.fromList(row['data']! as List<int>),
                   ],
                 );
               }
-              after = rows.last['chunk_index'] as int;
+              after = rows.last['chunk_index']! as int;
               if (rows.length < 256) break;
             }
           }
@@ -1571,7 +1582,7 @@ final class SnapshotEngine implements Snapshots {
                 ],
               );
             }
-            kvAfter = rows.last['key'] as String;
+            kvAfter = rows.last['key']! as String;
             if (rows.length < 500) break;
           }
           var auditAfter = 0;
@@ -1600,7 +1611,7 @@ final class SnapshotEngine implements Snapshots {
                 ],
               );
             }
-            auditAfter = rows.last['id'] as int;
+            auditAfter = rows.last['id']! as int;
             if (rows.length < 500) break;
           }
         });
@@ -1613,15 +1624,16 @@ final class SnapshotEngine implements Snapshots {
         }
         rethrow;
       }
-      final report = runDoctor(destDb, mode: DoctorMode.deep, managed: false);
+      final report = runDoctor(destDb, managed: false);
       if (!report.ok) {
         throw const EfsException(
           EfsErrorCode.corrupt,
           'exported projection failed verification',
         );
       }
-      destDb.execute('PRAGMA journal_mode = DELETE');
-      destDb.close();
+      destDb
+        ..execute('PRAGMA journal_mode = DELETE')
+        ..close();
       destDb = null;
       final sealed = await _publish(tempPath, path);
       return ExportReport(
@@ -1653,7 +1665,7 @@ final class SnapshotEngine implements Snapshots {
     for (final row in src.select(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     ))
-      row['name'] as String,
+      row['name']! as String,
   };
   const requiredTables = {
     'fs_config',
@@ -1721,7 +1733,7 @@ final class SnapshotEngine implements Snapshots {
   for (final entry in requiredColumns.entries) {
     final columns = <String>{
       for (final row in src.select('PRAGMA table_info(${entry.key})'))
-        row['name'] as String,
+        row['name']! as String,
     };
     if (entry.key == 'tool_calls' && columns.contains('status')) {
       sdkDialect = true;
@@ -1737,7 +1749,7 @@ final class SnapshotEngine implements Snapshots {
   for (final overlay in ['fs_whiteout', 'fs_origin']) {
     if (tables.contains(overlay)) {
       final n =
-          src.select('SELECT COUNT(*) AS n FROM $overlay').first['n'] as int;
+          src.select('SELECT COUNT(*) AS n FROM $overlay').first['n']! as int;
       if (n > 0) {
         throw const EfsException(
           EfsErrorCode.unsupportedFormat,
@@ -1768,7 +1780,6 @@ final class SnapshotEngine implements Snapshots {
   }
   final report = runDoctor(
     src,
-    mode: DoctorMode.deep,
     managed: false,
     allowSparseChunks: true,
   );
@@ -1850,9 +1861,9 @@ Future<ImportReport> importPortableInto(
     destCreated = true;
     bootstrapped.close();
 
-    dest = Database.open(destinationPath, mode: OpenMode.readWrite);
-    dest.execute('PRAGMA foreign_keys = ON');
-    dest.execute('PRAGMA busy_timeout = 5000');
+    dest = Database.open(destinationPath, mode: OpenMode.readWrite)
+      ..execute('PRAGMA foreign_keys = ON')
+      ..execute('PRAGMA busy_timeout = 5000');
 
     var inodesImported = 0;
     var dentriesImported = 0;
@@ -1867,8 +1878,9 @@ Future<ImportReport> importPortableInto(
       // The bootstrap root is replaced by the source root (same ino 1
       // by spec, but source metadata wins); workspace identity rows
       // (efs_space) stay the destination's own.
-      dest.execute('DELETE FROM efs_inode_rev WHERE ino = 1');
-      dest.execute('DELETE FROM fs_inode WHERE ino = 1');
+      dest
+        ..execute('DELETE FROM efs_inode_rev WHERE ino = 1')
+        ..execute('DELETE FROM fs_inode WHERE ino = 1');
       const inodeCols =
           'ino, mode, nlink, uid, gid, size, atime, mtime, ctime, '
           'rdev, atime_nsec, mtime_nsec, ctime_nsec';
@@ -1881,7 +1893,7 @@ Future<ImportReport> importPortableInto(
         );
         if (rows.isEmpty) break;
         for (final row in rows) {
-          final type = (row['mode'] as int) & 0xF000;
+          final type = (row['mode']! as int) & 0xF000;
           if (type != 0x8000 && type != 0x4000 && type != 0xA000) {
             throw const EfsException(
               EfsErrorCode.unsupportedFormat,
@@ -1909,7 +1921,7 @@ Future<ImportReport> importPortableInto(
           );
           inodesImported++;
         }
-        inodeAfter = rows.last['ino'] as int;
+        inodeAfter = rows.last['ino']! as int;
         if (rows.length < 500) break;
       }
       var dentryAfter = 0;
@@ -1927,7 +1939,7 @@ Future<ImportReport> importPortableInto(
           );
           dentriesImported++;
         }
-        dentryAfter = rows.last['id'] as int;
+        dentryAfter = rows.last['id']! as int;
         if (rows.length < 500) break;
       }
       for (final row in src.select('SELECT ino, target FROM fs_symlink')) {
@@ -1951,8 +1963,8 @@ Future<ImportReport> importPortableInto(
         );
         if (regs.isEmpty) break;
         for (final reg in regs) {
-          final ino = reg['ino'] as int;
-          final size = reg['size'] as int;
+          final ino = reg['ino']! as int;
+          final size = reg['size']! as int;
           final buffer = <int>[];
           var destIdx = 0;
           void feed(List<int> bytes) {
@@ -1983,16 +1995,16 @@ Future<ImportReport> importPortableInto(
             );
             if (rows.isEmpty) break;
             for (final row in rows) {
-              final idx = row['chunk_index'] as int;
+              final idx = row['chunk_index']! as int;
               if (idx > nextSrc) {
                 final gap = idx - nextSrc;
                 sparseHolesFilled += gap;
                 feed(Uint8List(gap * srcCs));
               }
-              feed(row['data'] as List<int>);
+              feed(row['data']! as List<int>);
               nextSrc = idx + 1;
             }
-            after = rows.last['chunk_index'] as int;
+            after = rows.last['chunk_index']! as int;
             if (rows.length < 128) done = true;
           }
           final expectedChunks = size == 0 ? 0 : (size + srcCs - 1) ~/ srcCs;
@@ -2009,7 +2021,7 @@ Future<ImportReport> importPortableInto(
             chunksWritten++;
           }
         }
-        regAfter = regs.last['ino'] as int;
+        regAfter = regs.last['ino']! as int;
         if (regs.length < 200) break;
       }
 
@@ -2029,7 +2041,7 @@ Future<ImportReport> importPortableInto(
           );
           kvImported++;
         }
-        kvAfter = rows.last['key'] as String;
+        kvAfter = rows.last['key']! as String;
         if (rows.length < 500) break;
       }
 
@@ -2068,17 +2080,18 @@ Future<ImportReport> importPortableInto(
           );
           auditImported++;
         }
-        auditAfter = rows.last['id'] as int;
+        auditAfter = rows.last['id']! as int;
         if (rows.length < 500) break;
       }
 
-      dest.execute(
-        'UPDATE efs_space SET logical_bytes = '
-        '(SELECT COALESCE(SUM(size), 0) FROM fs_inode '
-        'WHERE (mode & 61440) = 32768 AND nlink > 0) '
-        'WHERE singleton = 1',
-      );
-      dest.execute('COMMIT');
+      dest
+        ..execute(
+          'UPDATE efs_space SET logical_bytes = '
+          '(SELECT COALESCE(SUM(size), 0) FROM fs_inode '
+          'WHERE (mode & 61440) = 32768 AND nlink > 0) '
+          'WHERE singleton = 1',
+        )
+        ..execute('COMMIT');
     } on Object {
       try {
         dest.execute('ROLLBACK');
@@ -2088,7 +2101,7 @@ Future<ImportReport> importPortableInto(
       rethrow;
     }
 
-    final report = runDoctor(dest, mode: DoctorMode.deep);
+    final report = runDoctor(dest);
     if (!report.ok) {
       throw const EfsException(
         EfsErrorCode.corrupt,
@@ -2126,9 +2139,9 @@ Future<ImportReport> importPortableInto(
 /// operation (bare or managed) requires the snapshot capability
 /// (mirrors the FS/KV/audit wrappers).
 final class CapabilitySnapshots implements Snapshots {
-  /// Creates the wrapper; [require] throws `permissionDenied` when the
+  /// Creates the wrapper; [_require] throws `permissionDenied` when the
   /// bound grant lacks the snapshot capability.
-  CapabilitySnapshots(this._inner, this._require);
+  new(this._inner, this._require);
 
   final SnapshotEngine _inner;
   final void Function(Capability capability) _require;
@@ -2138,7 +2151,7 @@ final class CapabilitySnapshots implements Snapshots {
   @override
   Future<SnapshotArtifact> createToFile(String path) async {
     _snapshot();
-    return _inner.createToFile(path);
+    return await _inner.createToFile(path);
   }
 
   @override
@@ -2147,31 +2160,31 @@ final class CapabilitySnapshots implements Snapshots {
     String destinationPath,
   ) async {
     _snapshot();
-    return _inner.restoreToFile(snapshotPath, destinationPath);
+    return await _inner.restoreToFile(snapshotPath, destinationPath);
   }
 
   @override
   Future<SnapshotInfo> create(String name) async {
     _snapshot();
-    return _inner.create(name);
+    return await _inner.create(name);
   }
 
   @override
   Future<List<SnapshotInfo>> list() async {
     _snapshot();
-    return _inner.list();
+    return await _inner.list();
   }
 
   @override
   Future<Workspace> openView(String snapshotId) async {
     _snapshot();
-    return _inner.openView(snapshotId);
+    return await _inner.openView(snapshotId);
   }
 
   @override
   Future<void> restore(String snapshotId) async {
     _snapshot();
-    return _inner.restore(snapshotId);
+    return await _inner.restore(snapshotId);
   }
 
   @override
@@ -2180,19 +2193,19 @@ final class CapabilitySnapshots implements Snapshots {
     required String workspaceName,
   }) async {
     _snapshot();
-    return _inner.checkout(snapshotId, workspaceName: workspaceName);
+    return await _inner.checkout(snapshotId, workspaceName: workspaceName);
   }
 
   @override
   Future<WorkspaceDiff> diff(String snapshotId) async {
     _snapshot();
-    return _inner.diff(snapshotId);
+    return await _inner.diff(snapshotId);
   }
 
   @override
   Future<GcReport> gc({bool dryRun = false}) async {
     _snapshot();
-    return _inner.gc(dryRun: dryRun);
+    return await _inner.gc(dryRun: dryRun);
   }
 
   @override
@@ -2202,6 +2215,6 @@ final class CapabilitySnapshots implements Snapshots {
     bool lossy = false,
   }) async {
     _snapshot();
-    return _inner.exportToFile(path, profile: profile, lossy: lossy);
+    return await _inner.exportToFile(path, profile: profile, lossy: lossy);
   }
 }

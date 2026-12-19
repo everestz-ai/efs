@@ -15,11 +15,11 @@ library;
 
 import 'dart:async';
 
-import '../db/database.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart';
-import '../errors.dart';
-import '../events.dart';
+import 'package:efs/src/db/database.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/events.dart';
 
 /// Bounded poll batch per wake.
 const int _watchBatchSize = 128;
@@ -48,8 +48,8 @@ final class WatchHub {
 
 /// Reads the durable `efs_event` feed as resumable streams.
 final class EventFeed {
-  /// Creates a feed over [database] woken by [hub].
-  EventFeed(this._database, this._hub);
+  /// Creates a feed over [_database] woken by [_hub].
+  new(this._database, this._hub);
 
   final ManagedDatabase _database;
   final WatchHub _hub;
@@ -177,18 +177,18 @@ final class EventFeed {
       'fs' => ChangeDomain.fs,
       'kv' => ChangeDomain.kv,
       'workspace' => ChangeDomain.workspace,
-      _ => throw EfsException(
+      _ => throw const EfsException(
         EfsErrorCode.corrupt,
         'efs_event row has unknown domain',
       ),
     };
     return ChangeEvent(
-      cursor: EventCursor(epoch: epoch, seq: row['seq'] as int),
-      timeUs: row['time_us'] as int,
+      cursor: EventCursor(epoch: epoch, seq: row['seq']! as int),
+      timeUs: row['time_us']! as int,
       domain: domain,
-      kind: row['kind'] as String,
-      txId: row['tx_id'] as String,
-      ordinal: row['ordinal'] as int,
+      kind: row['kind']! as String,
+      txId: row['tx_id']! as String,
+      ordinal: row['ordinal']! as int,
       subject: row['subject'] as String?,
       destination: row['destination'] as String?,
       ino: row['inode'] as int?,

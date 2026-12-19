@@ -13,7 +13,7 @@ library;
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../db/system_database.dart';
+import 'package:efs/src/db/system_database.dart';
 
 /// Stored bytes of one chunk, or null when the row is absent.
 Uint8List? readChunk(Database db, int ino, int chunkIndex) {

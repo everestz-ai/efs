@@ -17,21 +17,24 @@ import 'package:efs/src/db/system_database.dart';
 
 Future<void> main() async {
   final sqlite = SystemSqlite.loaded;
-  stdout.writeln('SQLite library version : ${sqlite.version}');
-  stdout.writeln('SQLite source ID       : ${sqlite.sourceId}');
-  stdout.writeln('SQLite version number  : ${sqlite.versionNumber}');
-  stdout.writeln(
-    'Compile options        : ${sqlite.compileOptions.join(', ')}',
-  );
+  stdout
+    ..writeln('SQLite library version : ${sqlite.version}')
+    ..writeln('SQLite source ID       : ${sqlite.sourceId}')
+    ..writeln('SQLite version number  : ${sqlite.versionNumber}')
+    ..writeln(
+      'Compile options        : ${sqlite.compileOptions.join(', ')}',
+    );
 
   final inMemory = Database.openInMemory();
   final row = inMemory
       .select('SELECT sqlite_version() AS v, sqlite_source_id() AS s')
       .first;
-  stdout.writeln('SQL sqlite_version()    : ${row['v']}');
-  stdout.writeln('SQL sqlite_source_id()  : ${row['s']}');
-  inMemory.execute('CREATE TABLE probe (x INTEGER)');
-  inMemory.execute('INSERT INTO probe VALUES (42)');
+  stdout
+    ..writeln('SQL sqlite_version()    : ${row['v']}')
+    ..writeln('SQL sqlite_source_id()  : ${row['s']}');
+  inMemory
+    ..execute('CREATE TABLE probe (x INTEGER)')
+    ..execute('INSERT INTO probe VALUES (42)');
 
   final copy = Database.openInMemory();
   await inMemory.backupTo(copy);

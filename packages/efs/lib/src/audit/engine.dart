@@ -37,13 +37,13 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../db/database.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart';
-import '../diagnostics.dart';
-import '../errors.dart';
-import '../workspace/workspace.dart' show Capability;
-import 'audit.dart';
+import 'package:efs/src/audit/audit.dart';
+import 'package:efs/src/db/database.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/diagnostics.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/workspace/workspace.dart' show Capability;
 
 /// Maximum accepted `timeline` page size; larger is an [ArgumentError].
 const int maxTimelineLimit = 1000;
@@ -150,7 +150,7 @@ final class AuditEngine implements ToolAudit {
   /// Creates an engine. [ownerId] defaults to the database owner's id
   /// (the fencing identity — pending rows with any other owner_id are
   /// dead-owner rows at recovery time).
-  AuditEngine(
+  new(
     this._database, {
     AuditRedactionPolicy policy = const AuditRedactionPolicy(),
     String? ownerId,
@@ -223,6 +223,9 @@ final class AuditEngine implements ToolAudit {
     final String text;
     try {
       text = jsonEncode(_policy.redact(normalized));
+      // `jsonEncode` documents this error for non-JSON values; convert it
+      // to the caller-facing argument error.
+      // ignore: avoid_catching_errors
     } on JsonUnsupportedObjectError {
       throw ArgumentError.value(value, 'value', 'value is not JSON-encodable');
     }
@@ -430,16 +433,20 @@ final class AuditEngine implements ToolAudit {
       if (completedSec < startedSec) completedSec = startedSec;
       final durationMs = (completedSec - startedSec) * 1000;
       db.execute(
-        'INSERT INTO tool_calls'
-        '(name, parameters, result, error, started_at, completed_at, duration_ms) '
+        'INSERT INTO tool_calls '
+        '(name, parameters, result, error, started_at, completed_at, '
+        'duration_ms) '
         'VALUES (?, ?, ?, ?, ?, ?, ?)',
         [
           txn.db.select('SELECT name FROM efs_call WHERE id = ?', [
             callId,
           ]).first['name'],
           paramsJson,
-          status == AuditStatus.succeeded ? resultJson : null,
-          status == AuditStatus.failed ? _portableErrorText(errorJson!) : null,
+          if (status == AuditStatus.succeeded) resultJson else null,
+          if (status == AuditStatus.failed)
+            _portableErrorText(errorJson!)
+          else
+            null,
           startedSec,
           completedSec,
           durationMs,
@@ -449,7 +456,7 @@ final class AuditEngine implements ToolAudit {
     }
     final seq = _allocSeq(db);
     db.execute(
-      'INSERT INTO efs_call_end'
+      'INSERT INTO efs_call_end '
       '(call_id, status, ended_us, elapsed_us, result_json, error_json, '
       'usage_json, cost_minor_units, currency, portable_id, seq) '
       'VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?)',
@@ -504,7 +511,7 @@ final class AuditEngine implements ToolAudit {
     _insertCallEnd(
       txn,
       callId: callId,
-      startedUs: calls.first['started_us'] as int,
+      startedUs: calls.first['started_us']! as int,
       paramsJson: calls.first['params_json'] as String?,
       status: status,
       resultJson: resultJson,
@@ -539,7 +546,8 @@ final class AuditEngine implements ToolAudit {
     }
     final seq = _allocSeq(db);
     db.execute(
-      'INSERT INTO efs_run_end (run_id, status, ended_us, error_json, seq) '
+      'INSERT INTO efs_run_end '
+      '(run_id, status, ended_us, error_json, seq) '
       'VALUES (?, ?, ?, ?, ?)',
       [runId, status.name, txn.timeUs, errorJson, seq],
     );
@@ -678,20 +686,20 @@ final class AuditEngine implements ToolAudit {
           'c.params_json AS params_json '
           'FROM efs_call c JOIN efs_run r ON r.id = c.run_id '
           'WHERE r.owner_id <> ? '
-          'AND NOT EXISTS (SELECT 1 FROM efs_call_end e WHERE e.call_id = c.id) '
+          'AND NOT EXISTS (SELECT 1 FROM efs_call_end e '
+          'WHERE e.call_id = c.id) '
           'ORDER BY c.seq LIMIT ?',
           [_ownerId, _recoveryBatch],
         );
         for (final row in calls) {
           _insertCallEnd(
             txn,
-            callId: row['id'] as String,
-            startedUs: row['started_us'] as int,
+            callId: row['id']! as String,
+            startedUs: row['started_us']! as int,
             paramsJson: row['params_json'] as String?,
             status: AuditStatus.interrupted,
             resultJson: null,
             errorJson: null,
-            elapsedUs: null,
           );
           _callStartMonoUs.remove(row['id']);
           count++;
@@ -706,7 +714,8 @@ final class AuditEngine implements ToolAudit {
         for (final row in runs) {
           final seq = _allocSeq(db);
           db.execute(
-            'INSERT INTO efs_run_end (run_id, status, ended_us, error_json, seq) '
+            'INSERT INTO efs_run_end '
+            '(run_id, status, ended_us, error_json, seq) '
             'VALUES (?, ?, ?, NULL, ?)',
             [row['id'], AuditStatus.interrupted.name, txn.timeUs, seq],
           );
@@ -789,7 +798,7 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id FROM (
     String? runId,
     String? name,
     AuditStatus? status,
-  }) async {
+  }) => Future.sync(() {
     _ensureOpen();
     if (limit < 1 || limit > maxTimelineLimit) {
       throw ArgumentError.value(
@@ -808,7 +817,7 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id FROM (
         final rows = _db.select(
           'SELECT COALESCE(MAX(seq), 0) AS hw FROM efs_audit_order',
         );
-        highWater = rows.first['hw'] as int;
+        highWater = rows.first['hw']! as int;
         afterSeq = 0;
       } else {
         highWater = decoded.highWaterSeq;
@@ -838,10 +847,10 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id FROM (
       final entries = [
         for (final row in pageRows)
           TimelineEntry(
-            seq: row['seq'] as int,
-            kind: _kindOf(row['kind'] as String),
-            id: row['id'] as String,
-            timeUs: row['time_us'] as int,
+            seq: row['seq']! as int,
+            kind: _kindOf(row['kind']! as String),
+            id: row['id']! as String,
+            timeUs: row['time_us']! as int,
             name: row['name'] as String?,
             status: _statusOf(row['status']),
             runId: row['run_id'] as String?,
@@ -856,7 +865,7 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id FROM (
         highWaterSeq: highWater,
       );
     });
-  }
+  });
 
   // export
 
@@ -920,7 +929,7 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id, agent_id,
       final rows = _db.select(
         'SELECT COALESCE(MAX(seq), 0) AS hw FROM efs_audit_order',
       );
-      return rows.first['hw'] as int;
+      return rows.first['hw']! as int;
     });
     yield jsonEncode({
       'v': 1,
@@ -937,7 +946,7 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id, agent_id,
       });
       if (rows.isEmpty) break;
       for (final row in rows) {
-        after = row['seq'] as int;
+        after = row['seq']! as int;
         final record = <String, Object?>{
           'v': 1,
           'kind': row['kind'],
@@ -974,7 +983,8 @@ SELECT seq, kind, id, name, status, time_us, run_id, call_id, agent_id,
 /// lifecycle writes require `Capability.audit`, timeline/export
 /// require `Capability.read`.
 final class CapabilityToolAudit implements ToolAudit {
-  CapabilityToolAudit(this._inner, this._require);
+  /// Creates a capability-checked view over [_inner].
+  new(this._inner, this._require);
 
   final AuditEngine _inner;
   final void Function(Capability capability) _require;

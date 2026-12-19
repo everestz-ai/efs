@@ -263,7 +263,9 @@ CREATE TABLE efs_repo_generation (
   base_snapshot_id TEXT REFERENCES efs_repo_snapshot(id),
   UNIQUE (workspace_id, id)
 ) STRICT''',
-  'CREATE INDEX efs_repo_generation_base ON efs_repo_generation(base_snapshot_id)',
+  '''
+CREATE INDEX efs_repo_generation_base
+  ON efs_repo_generation(base_snapshot_id)''',
   '''
 CREATE TABLE efs_repo_head (
   workspace_id TEXT PRIMARY KEY, generation_id TEXT NOT NULL,

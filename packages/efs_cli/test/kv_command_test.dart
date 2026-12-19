@@ -51,7 +51,8 @@ void main() {
   });
 
   test(
-    '--json-value parses typed JSON; --json envelopes carry counters as strings',
+    '--json-value parses typed JSON; --json envelopes carry counters as '
+    'strings',
     () async {
       final set = await runCli([
         '--json',
@@ -92,9 +93,9 @@ void main() {
     ]);
     expect(first.code, 0, reason: first.err.join('\n'));
     final page1 = jsonDecode(first.out.single) as Map<String, Object?>;
-    final entries1 = page1['entries'] as List<Object?>;
-    expect(entries1.map((e) => (e as Map)['key']), ['app/a', 'app/b']);
-    final cursor = page1['nextCursor'] as String;
+    final entries1 = page1['entries']! as List<Object?>;
+    expect(entries1.map((e) => (e! as Map)['key']), ['app/a', 'app/b']);
+    final cursor = page1['nextCursor']! as String;
     expect(cursor, isNotNull);
 
     final second = await runCli([
@@ -111,8 +112,8 @@ void main() {
       cursor,
     ]);
     final page2 = jsonDecode(second.out.single) as Map<String, Object?>;
-    final entries2 = page2['entries'] as List<Object?>;
-    expect(entries2.map((e) => (e as Map)['key']), ['app/c']);
+    final entries2 = page2['entries']! as List<Object?>;
+    expect(entries2.map((e) => (e! as Map)['key']), ['app/c']);
     expect(page2['nextCursor'], isNull);
   });
 
@@ -129,8 +130,8 @@ void main() {
     ]);
     expect(created.code, 0, reason: created.err.join('\n'));
     final createdJson = jsonDecode(created.out.single) as Map<String, Object?>;
-    final epoch = createdJson['epoch'] as String;
-    final revision = createdJson['revision'] as String;
+    final epoch = createdJson['epoch']! as String;
+    final revision = createdJson['revision']! as String;
 
     final swapped = await runCli([
       '--db',

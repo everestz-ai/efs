@@ -8,6 +8,8 @@
 /// `(epoch, seq)`.
 library;
 
+import 'package:meta/meta.dart';
+
 /// Domain of a change event (`efs_event.domain`).
 enum ChangeDomain {
   /// Filesystem mutation (create/write/rename/unlink/…).
@@ -25,9 +27,10 @@ enum ChangeDomain {
 /// [seq] is the `efs_event.seq` high-water mark within [epoch]. A cursor
 /// from another epoch, or older than retention (`efs_space.event_floor`),
 /// yields `resyncRequired` rather than a partial feed.
+@immutable
 final class EventCursor {
   /// Creates a cursor for [epoch] at event sequence [seq].
-  const EventCursor({required this.epoch, required this.seq});
+  const new({required this.epoch, required this.seq});
 
   /// Workspace generation this cursor belongs to.
   final String epoch;
@@ -49,9 +52,10 @@ final class EventCursor {
 /// One committed change. Rename is a single logical move event carrying
 /// both [subject] and [destination]; recursive operations may emit a
 /// bounded subtree invalidation instead of one event per file.
+@immutable
 final class ChangeEvent {
   /// Creates a change event at [cursor].
-  const ChangeEvent({
+  const new({
     required this.cursor,
     required this.timeUs,
     required this.domain,
@@ -73,7 +77,8 @@ final class ChangeEvent {
   /// Which subsystem changed.
   final ChangeDomain domain;
 
-  /// Operation kind, e.g. `fs.write`, `fs.rename`, `kv.set`, `workspace.restore`.
+  /// Operation kind, e.g. `fs.write`, `fs.rename`, `kv.set`,
+  /// `workspace.restore`.
   final String kind;
 
   /// Transaction that committed the change (matches `efs_event.tx_id`).
@@ -131,7 +136,7 @@ final class ChangeEvent {
 /// Optional subscription filter for `Workspace.watch` / `KvNamespace.watch`.
 final class ChangeFilter {
   /// Creates a filter; null fields match everything in that dimension.
-  const ChangeFilter({this.domain, this.subjectPrefix});
+  const new({this.domain, this.subjectPrefix});
 
   /// Restrict to one domain, or all domains when null.
   final ChangeDomain? domain;

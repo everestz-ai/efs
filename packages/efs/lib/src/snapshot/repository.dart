@@ -28,12 +28,11 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:efs/src/db/schema.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart' show ioErrorFrom;
+import 'package:efs/src/errors.dart';
 import 'package:path/path.dart' as p;
-
-import '../db/schema.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart' show ioErrorFrom;
-import '../errors.dart';
 
 /// Current repository catalog schema version (`efs_repo_migration`).
 const int catalogSchemaVersion = 1;
@@ -74,7 +73,7 @@ typedef RepoGeneration = ({
 /// The managed repository rooted at a trusted host [directory].
 final class ManagedRepository {
   /// Creates a repository handle (no I/O until an operation runs).
-  ManagedRepository(this.directory);
+  new(this.directory);
 
   /// Repository directory as supplied by the trusted host.
   final String directory;
@@ -126,19 +125,18 @@ final class ManagedRepository {
           .toString();
       db.execute('BEGIN IMMEDIATE');
       try {
-        for (final statement in catalogDdl) {
-          db.execute(statement);
-        }
-        db.execute(
-          'INSERT INTO efs_repo_migration(version, applied_us, '
-          'migration_hash) VALUES (?, ?, ?)',
-          [
-            catalogSchemaVersion,
-            DateTime.now().toUtc().microsecondsSinceEpoch,
-            hash,
-          ],
-        );
-        db.execute('COMMIT');
+        catalogDdl.forEach(db.execute);
+        db
+          ..execute(
+            'INSERT INTO efs_repo_migration(version, applied_us, '
+            'migration_hash) VALUES (?, ?, ?)',
+            [
+              catalogSchemaVersion,
+              DateTime.now().toUtc().microsecondsSinceEpoch,
+              hash,
+            ],
+          )
+          ..execute('COMMIT');
       } on Object {
         try {
           db.execute('ROLLBACK');
@@ -168,12 +166,13 @@ final class ManagedRepository {
 
   Database _openCatalog({bool readOnly = false}) {
     try {
-      final db = Database.open(
-        catalogPath,
-        mode: readOnly ? OpenMode.readOnly : OpenMode.readWriteCreate,
-      );
-      db.execute('PRAGMA foreign_keys = ON');
-      db.execute('PRAGMA busy_timeout = 5000');
+      final db =
+          Database.open(
+              catalogPath,
+              mode: readOnly ? OpenMode.readOnly : OpenMode.readWriteCreate,
+            )
+            ..execute('PRAGMA foreign_keys = ON')
+            ..execute('PRAGMA busy_timeout = 5000');
       return db;
     } on SqliteException catch (error) {
       throw ioErrorFrom(error);
@@ -222,8 +221,8 @@ final class ManagedRepository {
         );
         if (rows.isNotEmpty) {
           return (
-            id: rows.first['id'] as String,
-            name: rows.first['name'] as String,
+            id: rows.first['id']! as String,
+            name: rows.first['name']! as String,
           );
         }
       }
@@ -244,29 +243,30 @@ final class ManagedRepository {
     _withCatalog((db) {
       db.execute('BEGIN IMMEDIATE');
       try {
-        db.execute(
-          'INSERT INTO efs_repo_workspace(id, name, created_us) '
-          'VALUES (?, ?, ?)',
-          [workspaceId, name, createdUs],
-        );
-        db.execute(
-          'INSERT INTO efs_repo_generation'
-          '(id, workspace_id, file_name, created_us, base_snapshot_id) '
-          'VALUES (?, ?, ?, ?, ?)',
-          [
-            generationId,
-            workspaceId,
-            '$generationId.db',
-            createdUs,
-            baseSnapshotId,
-          ],
-        );
-        db.execute(
-          'INSERT INTO efs_repo_head(workspace_id, generation_id) '
-          'VALUES (?, ?)',
-          [workspaceId, generationId],
-        );
-        db.execute('COMMIT');
+        db
+          ..execute(
+            'INSERT INTO efs_repo_workspace(id, name, created_us) '
+            'VALUES (?, ?, ?)',
+            [workspaceId, name, createdUs],
+          )
+          ..execute(
+            'INSERT INTO efs_repo_generation '
+            '(id, workspace_id, file_name, created_us, base_snapshot_id) '
+            'VALUES (?, ?, ?, ?, ?)',
+            [
+              generationId,
+              workspaceId,
+              '$generationId.db',
+              createdUs,
+              baseSnapshotId,
+            ],
+          )
+          ..execute(
+            'INSERT INTO efs_repo_head(workspace_id, generation_id) '
+            'VALUES (?, ?)',
+            [workspaceId, generationId],
+          )
+          ..execute('COMMIT');
       } on Object {
         try {
           db.execute('ROLLBACK');
@@ -296,8 +296,8 @@ final class ManagedRepository {
         );
       }
       return (
-        id: rows.first['id'] as String,
-        fileName: rows.first['file_name'] as String,
+        id: rows.first['id']! as String,
+        fileName: rows.first['file_name']! as String,
         baseSnapshotId: rows.first['base'] as String?,
       );
     }, readOnly: true);
@@ -313,8 +313,8 @@ final class ManagedRepository {
           [workspaceId],
         ))
           (
-            id: row['id'] as String,
-            fileName: row['file_name'] as String,
+            id: row['id']! as String,
+            fileName: row['file_name']! as String,
             baseSnapshotId: row['base_snapshot_id'] as String?,
           ),
       ];
@@ -331,24 +331,25 @@ final class ManagedRepository {
     _withCatalog((db) {
       db.execute('BEGIN IMMEDIATE');
       try {
-        db.execute(
-          'INSERT INTO efs_repo_generation'
-          '(id, workspace_id, file_name, created_us, base_snapshot_id) '
-          'VALUES (?, ?, ?, ?, ?)',
-          [
-            generationId,
-            workspaceId,
-            '$generationId.db',
-            createdUs,
-            baseSnapshotId,
-          ],
-        );
-        db.execute(
-          'UPDATE efs_repo_head SET generation_id = ? '
-          'WHERE workspace_id = ?',
-          [generationId, workspaceId],
-        );
-        db.execute('COMMIT');
+        db
+          ..execute(
+            'INSERT INTO efs_repo_generation '
+            '(id, workspace_id, file_name, created_us, base_snapshot_id) '
+            'VALUES (?, ?, ?, ?, ?)',
+            [
+              generationId,
+              workspaceId,
+              '$generationId.db',
+              createdUs,
+              baseSnapshotId,
+            ],
+          )
+          ..execute(
+            'UPDATE efs_repo_head SET generation_id = ? '
+            'WHERE workspace_id = ?',
+            [generationId, workspaceId],
+          )
+          ..execute('COMMIT');
       } on Object {
         try {
           db.execute('ROLLBACK');
@@ -373,16 +374,16 @@ final class ManagedRepository {
   // snapshots
 
   RepoSnapshot _snapshotFromRow(Row row) => (
-    id: row['id'] as String,
-    name: row['name'] as String,
-    fileName: row['file_name'] as String,
-    sourceEpoch: row['source_epoch'] as String,
-    sourceRev: row['source_rev'] as int,
-    auditSeq: row['audit_seq'] as int,
-    capturedUs: row['captured_us'] as int,
-    byteSize: row['byte_size'] as int,
-    digest: row['digest'] as String,
-    state: row['state'] as String,
+    id: row['id']! as String,
+    name: row['name']! as String,
+    fileName: row['file_name']! as String,
+    sourceEpoch: row['source_epoch']! as String,
+    sourceRev: row['source_rev']! as int,
+    auditSeq: row['audit_seq']! as int,
+    capturedUs: row['captured_us']! as int,
+    byteSize: row['byte_size']! as int,
+    digest: row['digest']! as String,
+    state: row['state']! as String,
   );
 
   static const _snapshotColumns =
@@ -445,7 +446,7 @@ final class ManagedRepository {
   }) {
     _withCatalog((db) {
       db.execute(
-        'INSERT INTO efs_repo_snapshot'
+        'INSERT INTO efs_repo_snapshot '
         '(id, workspace_id, name, file_name, source_epoch, source_rev, '
         'audit_seq, captured_us, byte_size, digest, state) '
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -491,7 +492,7 @@ final class ManagedRepository {
           'SELECT DISTINCT base_snapshot_id AS b FROM efs_repo_generation '
           'WHERE base_snapshot_id IS NOT NULL',
         ))
-          row['b'] as String,
+          row['b']! as String,
       };
     }, readOnly: true);
   }
@@ -516,7 +517,7 @@ final class ManagedRepository {
         for (final row in db.select(
           'SELECT file_name FROM efs_repo_snapshot',
         ))
-          row['file_name'] as String,
+          row['file_name']! as String,
       };
     }, readOnly: true);
   }
@@ -528,7 +529,7 @@ final class ManagedRepository {
         for (final row in db.select(
           'SELECT file_name FROM efs_repo_generation',
         ))
-          row['file_name'] as String,
+          row['file_name']! as String,
       };
     }, readOnly: true);
   }

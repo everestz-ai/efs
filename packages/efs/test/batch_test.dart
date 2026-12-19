@@ -30,11 +30,11 @@ void main() {
     ws = await openWorkspace(efs);
   });
 
-  tearDown(() async => efs.close());
+  tearDown(() => efs.close());
 
   test('commands apply in order in one transaction', () async {
     final result = await ws.commit(
-      WriteBatch(
+      const WriteBatch(
         commands: [
           KvSetCommand('a', 1),
           KvSetCommand('b', 2, namespace: 'extra'),
@@ -74,14 +74,14 @@ void main() {
           RevisionPrecondition(ws.revision),
           KvVersionPrecondition('k', entry.version),
         ],
-        commands: [KvSetCommand('k', 'v2')],
+        commands: [const KvSetCommand('k', 'v2')],
       ),
     );
     expect(ok.revision, 2);
 
     await expectLater(
       ws.commit(
-        WriteBatch(
+        const WriteBatch(
           preconditions: [RevisionPrecondition(1)],
           commands: [KvSetCommand('k', 'v3')],
         ),
@@ -92,7 +92,7 @@ void main() {
       ws.commit(
         WriteBatch(
           preconditions: [KvVersionPrecondition('k', entry.version)],
-          commands: [KvSetCommand('k', 'v3')],
+          commands: [const KvSetCommand('k', 'v3')],
         ),
       ),
       conflictError,
@@ -107,7 +107,7 @@ void main() {
 
     await expectLater(
       ws.commit(
-        WriteBatch(
+        const WriteBatch(
           commands: [
             KvSetCommand('x', 1),
             // Stale CAS -> whole batch fails.
@@ -163,24 +163,24 @@ void main() {
   test('empty batch validates preconditions, bumps nothing', () async {
     await ws.kv.set('k', 1);
     final result = await ws.commit(
-      WriteBatch(preconditions: [RevisionPrecondition(1)]),
+      const WriteBatch(preconditions: [RevisionPrecondition(1)]),
     );
     expect(result.revision, 1);
     expect(result.lastEventSeq, 0);
     expect(ws.revision, 1);
 
     await expectLater(
-      ws.commit(WriteBatch(preconditions: [RevisionPrecondition(9)])),
+      ws.commit(const WriteBatch(preconditions: [RevisionPrecondition(9)])),
       conflictError,
     );
   });
 
   test('TTL sampled once per batch txn', () async {
     await ws.commit(
-      WriteBatch(
+      const WriteBatch(
         commands: [
-          KvSetCommand('short', 1, ttl: const Duration(milliseconds: 50)),
-          KvSetCommand('long', 2, ttl: const Duration(minutes: 5)),
+          KvSetCommand('short', 1, ttl: Duration(milliseconds: 50)),
+          KvSetCommand('long', 2, ttl: Duration(minutes: 5)),
         ],
       ),
     );
@@ -200,7 +200,7 @@ void main() {
 
   group('idempotent receipts', () {
     test('same requestId + same batch replays without re-executing', () async {
-      WriteBatch batch() => WriteBatch(commands: [KvSetCommand('k', 1)]);
+      WriteBatch batch() => const WriteBatch(commands: [KvSetCommand('k', 1)]);
       final first = await ws.commit(batch(), requestId: 'r1');
       final replay = await ws.commit(batch(), requestId: 'r1');
       expect(replay.replayed, isTrue);
@@ -216,12 +216,12 @@ void main() {
 
     test('same requestId + different fingerprint is conflict', () async {
       await ws.commit(
-        WriteBatch(commands: [KvSetCommand('k', 1)]),
+        const WriteBatch(commands: [KvSetCommand('k', 1)]),
         requestId: 'r2',
       );
       await expectLater(
         ws.commit(
-          WriteBatch(commands: [KvSetCommand('k', 2)]),
+          const WriteBatch(commands: [KvSetCommand('k', 2)]),
           requestId: 'r2',
         ),
         conflictError,
@@ -231,7 +231,7 @@ void main() {
 
     test('map key order does not change the fingerprint', () async {
       await ws.commit(
-        WriteBatch(
+        const WriteBatch(
           commands: [
             KvSetCommand('m', {'a': 1, 'b': 2}),
           ],
@@ -239,7 +239,7 @@ void main() {
         requestId: 'r3',
       );
       final replay = await ws.commit(
-        WriteBatch(
+        const WriteBatch(
           commands: [
             KvSetCommand('m', {'b': 2, 'a': 1}),
           ],
@@ -255,15 +255,15 @@ void main() {
       final path = '${dir.path}/work.db';
       final open = await Efs.open(path, const OpenOptions(create: true));
       final w = await openWorkspace(open);
-      WriteBatch batch() => WriteBatch(commands: [KvSetCommand('k', 1)]);
+      WriteBatch batch() => const WriteBatch(commands: [KvSetCommand('k', 1)]);
       final first = await w.commit(batch(), requestId: 'r4');
       expect(first.replayed, isFalse);
       await open.close();
 
       // Expire the receipt out-of-band (simulates the TTL passing).
-      final raw = sqlite3.open(path);
-      raw.execute('UPDATE efs_request_receipt SET expires_us = 0');
-      raw.close();
+      sqlite3.open(path)
+        ..execute('UPDATE efs_request_receipt SET expires_us = 0')
+        ..close();
 
       final reopened = await Efs.open(path);
       final w2 = await openWorkspace(reopened);
@@ -304,7 +304,7 @@ void main() {
         capabilities: {Capability.read},
       );
       await expectLater(
-        reader.commit(WriteBatch(commands: [KvSetCommand('k', 1)])),
+        reader.commit(const WriteBatch(commands: [KvSetCommand('k', 1)])),
         throwsA(
           isA<EfsException>().having(
             (e) => e.code,
@@ -326,7 +326,7 @@ void main() {
       final ro = await Efs.open(path, const OpenOptions(readOnly: true));
       final w = await openWorkspace(ro);
       await expectLater(
-        w.commit(WriteBatch(commands: [KvSetCommand('k', 1)])),
+        w.commit(const WriteBatch(commands: [KvSetCommand('k', 1)])),
         throwsA(
           isA<EfsException>().having(
             (e) => e.code,
@@ -341,7 +341,7 @@ void main() {
 
   test('invalid batch contents fail pre-txn with nothing applied', () async {
     await expectLater(
-      ws.commit(WriteBatch(commands: [KvSetCommand('', 1)])),
+      ws.commit(const WriteBatch(commands: [KvSetCommand('', 1)])),
       throwsArgumentError,
     );
     await expectLater(

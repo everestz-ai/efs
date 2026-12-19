@@ -21,26 +21,25 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:efs/src/audit/audit.dart';
+import 'package:efs/src/audit/engine.dart';
+import 'package:efs/src/db/database.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/db/verify.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/events.dart';
+import 'package:efs/src/fs/engine.dart';
+import 'package:efs/src/fs/types.dart';
+import 'package:efs/src/kv/engine.dart';
+import 'package:efs/src/kv/kv.dart';
+import 'package:efs/src/snapshot/engine.dart';
+import 'package:efs/src/snapshot/repository.dart';
+import 'package:efs/src/snapshot/snapshot.dart';
+import 'package:efs/src/workspace/batch.dart';
+import 'package:efs/src/workspace/watch.dart';
+import 'package:efs/src/workspace/workspace.dart';
 import 'package:path/path.dart' as p;
-
-import '../audit/audit.dart';
-import '../audit/engine.dart';
-import '../db/database.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart';
-import '../db/verify.dart';
-import '../errors.dart';
-import '../events.dart';
-import '../fs/engine.dart';
-import '../fs/types.dart';
-import '../kv/engine.dart';
-import '../kv/kv.dart';
-import '../snapshot/engine.dart';
-import '../snapshot/repository.dart';
-import '../snapshot/snapshot.dart';
-import 'batch.dart';
-import 'watch.dart';
-import 'workspace.dart';
 
 String _randomHex(int byteCount) {
   final random = Random.secure();
@@ -53,7 +52,7 @@ String _randomHex(int byteCount) {
 
 /// Entry point for opening Efs workspaces.
 final class Efs {
-  Efs._(this._database, this._openOptions, {this._repository});
+  new _(this._database, this._openOptions, {this._repository});
 
   ManagedDatabase _database;
   final OpenOptions _openOptions;
@@ -86,8 +85,8 @@ final class Efs {
       );
       if (rows.isEmpty) return null;
       return (
-        snapshotId: rows.first['base_snapshot_id'] as String,
-        digest: rows.first['base_digest'] as String,
+        snapshotId: rows.first['base_snapshot_id']! as String,
+        digest: rows.first['base_digest']! as String,
       );
     } on SqliteException {
       return null; // table absent (pre-v2 shape): treated dense
@@ -260,8 +259,8 @@ final class Efs {
       );
     }
     SystemSqlite.loaded.requireSupported();
-    final repository = ManagedRepository(repositoryPath);
-    repository.ensureLayout(create: options.create);
+    final repository = ManagedRepository(repositoryPath)
+      ..ensureLayout(create: options.create);
 
     var row = repository.findWorkspace(
       workspaceId,
@@ -367,7 +366,7 @@ final class Efs {
 /// Bare-mode workspace bound to one grant: FS/KV/audit, batches,
 /// watch, and snapshots.
 final class _WorkspaceImpl implements Workspace {
-  _WorkspaceImpl(
+  new(
     this._database,
     this._fsEngine,
     this._kvEngine,
@@ -460,23 +459,24 @@ final class _WorkspaceImpl implements Workspace {
   }
 
   @override
-  Future<DoctorReport> doctor({DoctorMode mode = DoctorMode.deep}) async {
-    _require(Capability.read);
-    if (_database.isClosed) {
-      throw const EfsException(
-        EfsErrorCode.cancelled,
-        'operation on a closed workspace',
-      );
-    }
-    return runReadTxn(
-      _database.database,
-      () => runDoctor(
-        _database.database,
-        mode: mode,
-        cow: _fsEngine.isCow,
-      ),
-    );
-  }
+  Future<DoctorReport> doctor({DoctorMode mode = DoctorMode.deep}) =>
+      Future.sync(() {
+        _require(Capability.read);
+        if (_database.isClosed) {
+          throw const EfsException(
+            EfsErrorCode.cancelled,
+            'operation on a closed workspace',
+          );
+        }
+        return runReadTxn(
+          _database.database,
+          () => runDoctor(
+            _database.database,
+            mode: mode,
+            cow: _fsEngine.isCow,
+          ),
+        );
+      });
 
   @override
   Future<void> close() async {

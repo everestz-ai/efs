@@ -37,7 +37,7 @@ void main() {
     out.clear();
     err.clear();
     bytes.clear();
-    return runEfsCli(
+    return await runEfsCli(
       args,
       output: CliOutput(
         writeOut: out.add,
@@ -95,9 +95,9 @@ void main() {
     ]);
     expect(code, 0, reason: err.join('\n'));
     final listJson = jsonDecode(out.single) as Map<String, Object?>;
-    final snapshots = listJson['snapshots'] as List<Object?>;
+    final snapshots = listJson['snapshots']! as List<Object?>;
     expect(snapshots, hasLength(1));
-    expect((snapshots.single as Map<String, Object?>)['name'], 's1');
+    expect((snapshots.single! as Map<String, Object?>)['name'], 's1');
 
     // Mutate through the core, then diff + restore through the CLI.
     final efs = await Efs.openWorkspace(repoPath, 'alpha');
@@ -110,9 +110,9 @@ void main() {
     ]);
     expect(code, 0, reason: err.join('\n'));
     final diffJson = jsonDecode(out.single) as Map<String, Object?>;
-    final entries = diffJson['entries'] as List<Object?>;
+    final entries = diffJson['entries']! as List<Object?>;
     expect(entries, hasLength(1));
-    final entry = entries.single as Map<String, Object?>;
+    final entry = entries.single! as Map<String, Object?>;
     expect(entry['path'], '/a.txt');
     expect(entry['change'], 'modified');
     expect(entry['contentChanged'], isTrue);
@@ -223,7 +223,7 @@ void main() {
     final exportJson = jsonDecode(out.single) as Map<String, Object?>;
     expect(exportJson['profile'], 'spec-0.4');
     expect(
-      (exportJson['omitted'] as Map<String, Object?>)['named-kv-entries'],
+      (exportJson['omitted']! as Map<String, Object?>)['named-kv-entries'],
       1,
     );
 

@@ -17,8 +17,8 @@ library;
 
 import 'dart:convert';
 
-import 'schema.dart';
-import 'system_database.dart';
+import 'package:efs/src/db/schema.dart';
+import 'package:efs/src/db/system_database.dart';
 
 /// How much checking [runDoctor] performs.
 enum DoctorMode {
@@ -33,12 +33,19 @@ enum DoctorMode {
 /// ([DoctorReport.ok] is false); warnings describe states that can be
 /// legitimate in a live workspace (e.g. an inode pinned by an open
 /// handle reads as an unlinked orphan from SQL alone).
-enum DoctorSeverity { error, warning }
+enum DoctorSeverity {
+  /// Integrity or invariant violation.
+  error,
+
+  /// Advisory finding that does not fail verification.
+  warning,
+}
 
 /// One verification finding. [code] is a stable machine-readable
 /// identifier; [message] is human-readable and sanitized.
 final class DoctorFinding {
-  const DoctorFinding({
+  /// Creates a finding with a stable machine-readable [code].
+  const new({
     required this.severity,
     required this.code,
     required this.message,
@@ -60,7 +67,7 @@ final class DoctorFinding {
 /// Result of one [runDoctor] pass.
 final class DoctorReport {
   /// Creates a report. [findings] is copied unmodifiable.
-  DoctorReport({
+  new({
     required this.mode,
     required List<DoctorFinding> findings,
     required this.truncated,
@@ -160,7 +167,8 @@ DoctorReport runDoctor(
       if (text != 'ok') {
         findings.error(
           mode == DoctorMode.quick ? 'quick-check' : 'integrity',
-          'SQLite ${mode == DoctorMode.quick ? 'quick_check' : 'integrity_check'} '
+          'SQLite '
+          '${mode == DoctorMode.quick ? 'quick_check' : 'integrity_check'} '
           'reported a problem',
         );
       }
@@ -204,18 +212,18 @@ DoctorReport runDoctor(
       findings.error('root-missing', 'root inode 1 is missing');
       return;
     }
-    rootType = rows.first['mode'] as int;
+    rootType = rows.first['mode']! as int;
     if (rootType != rootMode) {
       findings.error('root-mode', 'root inode 1 is not mode 040755');
     }
-    if ((rows.first['nlink'] as int) != 1) {
+    if ((rows.first['nlink']! as int) != 1) {
       findings.error('root-nlink', 'root inode 1 does not have nlink 1');
     }
     final rootDentries = db.select(
       'SELECT COUNT(*) AS n FROM fs_dentry WHERE ino = ?',
       [rootIno],
     );
-    if ((rootDentries.first['n'] as int) != 0) {
+    if ((rootDentries.first['n']! as int) != 0) {
       findings.error('root-dentry', 'root inode 1 must have no dentry');
     }
   });
@@ -227,11 +235,11 @@ DoctorReport runDoctor(
     for (final row in db.select(
       'SELECT ino, mode, nlink, size FROM fs_inode',
     )) {
-      final ino = row['ino'] as int;
+      final ino = row['ino']! as int;
       inodes[ino] = (
-        type: _typeOf(row['mode'] as int),
-        nlink: row['nlink'] as int,
-        size: row['size'] as int,
+        type: _typeOf(row['mode']! as int),
+        nlink: row['nlink']! as int,
+        size: row['size']! as int,
       );
     }
     inodesChecked = inodes.length;
@@ -242,7 +250,7 @@ DoctorReport runDoctor(
       'ctime_nsec NOT BETWEEN 0 AND 999999999 OR '
       'atime < 0 OR mtime < 0 OR ctime < 0',
     );
-    if ((badTime.first['n'] as int) > 0) {
+    if ((badTime.first['n']! as int) > 0) {
       findings.error(
         'timestamps',
         'an inode carries an out-of-range timestamp fraction',
@@ -254,7 +262,7 @@ DoctorReport runDoctor(
   if (managed) {
     guarded('stages', () {
       for (final row in db.select('SELECT root_ino FROM efs_stage')) {
-        stagedRoots.add(row['root_ino'] as int);
+        stagedRoots.add(row['root_ino']! as int);
       }
     });
   }
@@ -266,9 +274,9 @@ DoctorReport runDoctor(
       'SELECT name, parent_ino, ino FROM fs_dentry',
     )) {
       dentriesChecked++;
-      final name = row['name'] as String;
-      final parent = row['parent_ino'] as int;
-      final ino = row['ino'] as int;
+      final name = row['name']! as String;
+      final parent = row['parent_ino']! as int;
+      final ino = row['ino']! as int;
       dentryCount[ino] = (dentryCount[ino] ?? 0) + 1;
       (children[parent] ??= []).add(ino);
       if (name.isEmpty ||
@@ -363,7 +371,7 @@ DoctorReport runDoctor(
   guarded('symlinks', () {
     final symlinkRows = <int>{};
     for (final row in db.select('SELECT ino FROM fs_symlink')) {
-      symlinkRows.add(row['ino'] as int);
+      symlinkRows.add(row['ino']! as int);
     }
     for (final entry in inodes.entries) {
       final isSymlink = entry.value.type == _typeSymlink;
@@ -388,7 +396,7 @@ DoctorReport runDoctor(
     final empty = db.select(
       "SELECT COUNT(*) AS n FROM fs_symlink WHERE target = ''",
     );
-    if ((empty.first['n'] as int) > 0) {
+    if ((empty.first['n']! as int) > 0) {
       findings.error('symlink-target', 'a symlink target is empty');
     }
   });
@@ -397,7 +405,7 @@ DoctorReport runDoctor(
 
   guarded('chunks', () {
     chunksChecked =
-        (db.select('SELECT COUNT(*) AS n FROM fs_data').first['n'] as int);
+        db.select('SELECT COUNT(*) AS n FROM fs_data').first['n']! as int;
     // COW: inherited ranges live in the base artifact, so local
     // density is meaningless for ref'd inodes. Those are skipped
     // here (one explicit warning); flattened artifacts are fully
@@ -406,7 +414,7 @@ DoctorReport runDoctor(
     final refInos = <int>{};
     if (cow && managed) {
       for (final row in db.select('SELECT ino FROM efs_content_ref')) {
-        refInos.add(row['ino'] as int);
+        refInos.add(row['ino']! as int);
       }
       if (refInos.isNotEmpty) {
         findings.warning(
@@ -419,14 +427,14 @@ DoctorReport runDoctor(
       'SELECT COUNT(*) AS n FROM fs_data d '
       'WHERE NOT EXISTS (SELECT 1 FROM fs_inode i WHERE i.ino = d.ino)',
     );
-    if ((orphanData.first['n'] as int) > 0) {
+    if ((orphanData.first['n']! as int) > 0) {
       findings.error('chunk-orphan', 'data chunks exist for a missing inode');
     }
     final nonRegular = db.select(
       'SELECT COUNT(*) AS n FROM fs_data d JOIN fs_inode i ON i.ino = d.ino '
       'WHERE (i.mode & $_typeMask) != $_typeRegular',
     );
-    if ((nonRegular.first['n'] as int) > 0) {
+    if ((nonRegular.first['n']! as int) > 0) {
       findings.error(
         'chunk-density',
         'a non-regular inode carries data chunks',
@@ -446,11 +454,11 @@ DoctorReport runDoctor(
       'WHERE (i.mode & $_typeMask) = $_typeRegular '
       'GROUP BY i.ino, i.size',
     )) {
-      final ino = row['ino'] as int;
+      final ino = row['ino']! as int;
       if (refInos.contains(ino)) continue;
-      final size = row['size'] as int;
+      final size = row['size']! as int;
       final expected = size == 0 ? 0 : (size + cs - 1) ~/ cs;
-      final cnt = row['cnt'] as int;
+      final cnt = row['cnt']! as int;
       if (cnt != expected) {
         if (allowSparseChunks && cnt < expected) {
           // Recognized sparse dialect: import materializes zeros.
@@ -467,7 +475,7 @@ DoctorReport runDoctor(
         continue;
       }
       if (cnt > 0 &&
-          ((row['lo'] as int) != 0 || (row['hi'] as int) != cnt - 1)) {
+          ((row['lo']! as int) != 0 || (row['hi']! as int) != cnt - 1)) {
         findings.error(
           'chunk-density',
           'ino $ino chunks are not dense from index 0',
@@ -477,12 +485,13 @@ DoctorReport runDoctor(
     final badLength = db.select(
       'SELECT COUNT(*) AS n FROM fs_data d JOIN fs_inode i ON i.ino = d.ino '
       'WHERE (i.mode & $_typeMask) = $_typeRegular '
-      '${cow && managed ? 'AND i.ino NOT IN (SELECT ino FROM efs_content_ref) ' : ''}'
+      '${cow && managed ? 'AND i.ino NOT IN '
+                '(SELECT ino FROM efs_content_ref) ' : ''}'
       'AND length(d.data) != '
       'CASE WHEN (i.size + ${cs - 1}) / $cs - 1 > d.chunk_index THEN $cs '
       'ELSE i.size - d.chunk_index * $cs END',
     );
-    if ((badLength.first['n'] as int) > 0) {
+    if ((badLength.first['n']! as int) > 0) {
       findings.error(
         'chunk-density',
         'a chunk length does not match its logical position',
@@ -510,14 +519,14 @@ DoctorReport runDoctor(
         'SELECT COUNT(*) AS n FROM efs_kv_meta m '
         'WHERE NOT EXISTS (SELECT 1 FROM kv_store k WHERE k.key = m.key)',
       );
-      if ((orphanMeta.first['n'] as int) > 0) {
+      if ((orphanMeta.first['n']! as int) > 0) {
         findings.error('kv-meta', 'KV metadata exists without a value row');
       }
       for (final row in db.select(
         "SELECT encoding, value FROM efs_kv_extra WHERE encoding = 'json'",
       )) {
         try {
-          jsonDecode(utf8.decode(row['value'] as List<int>));
+          jsonDecode(utf8.decode(row['value']! as List<int>));
         } on FormatException {
           findings.error('kv-json', 'an extended KV value is not valid JSON');
         }
@@ -529,7 +538,7 @@ DoctorReport runDoctor(
     for (final row in db.select(
       'SELECT parameters, result, error, duration_ms FROM tool_calls',
     )) {
-      if ((row['duration_ms'] as int) < 0) {
+      if ((row['duration_ms']! as int) < 0) {
         findings.error('tool-calls', 'a tool_calls duration is negative');
       }
       if (row['result'] != null && row['error'] != null) {
@@ -569,8 +578,8 @@ DoctorReport runDoctor(
         'SELECT logical_bytes FROM efs_space WHERE singleton = 1',
       );
       if (stored.isNotEmpty &&
-          (stored.first['logical_bytes'] as int) !=
-              (recomputed.first['n'] as int)) {
+          (stored.first['logical_bytes']! as int) !=
+              (recomputed.first['n']! as int)) {
         findings.error(
           'logical-bytes',
           'stored logical_bytes does not match reachable file sizes',
@@ -580,7 +589,7 @@ DoctorReport runDoctor(
         'SELECT COUNT(*) AS n FROM efs_event e JOIN efs_space s '
         'WHERE s.singleton = 1 AND e.seq <= s.event_floor',
       );
-      if ((belowFloor.first['n'] as int) > 0) {
+      if ((belowFloor.first['n']! as int) > 0) {
         findings.error(
           'event-floor',
           'retained events exist at or below event_floor',

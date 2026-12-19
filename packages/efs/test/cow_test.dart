@@ -80,7 +80,7 @@ void main() {
     final snapSize = File(snapFile).lengthSync();
 
     final fork = await checkoutFork(info.id, 'fork1');
-    addTearDown(() => fork.close());
+    addTearDown(fork.close);
     expect(await fork.fs.readFile('/big.bin'), content);
     final report = await fork.doctor();
     expect(report.ok, isTrue, reason: '${report.findings}');
@@ -137,7 +137,7 @@ void main() {
   test('truncate clips inheritance; re-expansion reads zeros', () async {
     final info = await seedSource(utf8.encode('abcdefghij'));
     final fork = await checkoutFork(info.id, 'fork1');
-    addTearDown(() => fork.close());
+    addTearDown(fork.close);
     final handle = await fork.fs.openFile('/big.bin');
     await handle.truncate(4);
     expect(utf8.decode(await handle.readAt(0, 10)), 'abcd');
@@ -149,14 +149,14 @@ void main() {
     await handle.close();
     // Base still has the original bytes for other forks.
     final fork2 = await checkoutFork(info.id, 'fork2');
-    addTearDown(() => fork2.close());
+    addTearDown(fork2.close);
     expect(utf8.decode(await fork2.fs.readFile('/big.bin')), 'abcdefghij');
   });
 
   test('hardlink aliases share the inode and its materialization', () async {
     final info = await seedSource(utf8.encode('shared-bytes'));
     final fork = await checkoutFork(info.id, 'fork1');
-    addTearDown(() => fork.close());
+    addTearDown(fork.close);
     expect(
       (await fork.fs.stat('/big.bin')).ino,
       (await fork.fs.stat('/hard.bin')).ino,
@@ -170,7 +170,7 @@ void main() {
   test('unlink-while-open keeps inherited reads until close', () async {
     final info = await seedSource(utf8.encode('pinned-content'));
     final fork = await checkoutFork(info.id, 'fork1');
-    addTearDown(() => fork.close());
+    addTearDown(fork.close);
     final stat = await fork.fs.stat('/big.bin');
     final handle = await fork.fs.openFile('/big.bin');
     await fork.fs.remove('/big.bin');
@@ -197,7 +197,7 @@ void main() {
       final content = pattern(50000);
       final info = await seedSource(content);
       final fork = await checkoutFork(info.id, 'fork1');
-      addTearDown(() => fork.close());
+      addTearDown(fork.close);
       final handle = await fork.fs.openFile('/big.bin');
       await handle.writeAt(100, utf8.encode('PATCH!'));
       await handle.close();
@@ -215,7 +215,7 @@ void main() {
       expect(branchRows, 0);
 
       final view = await fork.snapshots.openView(flat.id);
-      addTearDown(() => view.close());
+      addTearDown(view.close);
       final bytes = await view.fs.readFile('/big.bin');
       expect(bytes.sublist(100, 106), utf8.encode('PATCH!'));
       expect(bytes[0], content[0]);
@@ -229,7 +229,7 @@ void main() {
     final content = pattern(20000);
     final info = await seedSource(content);
     final fork = await checkoutFork(info.id, 'fork1');
-    addTearDown(() => fork.close());
+    addTearDown(fork.close);
     final handle = await fork.fs.openFile('/big.bin');
     await handle.writeAt(0, utf8.encode('HEAD'));
     await handle.close();
@@ -266,8 +266,9 @@ void main() {
       ),
     );
 
-    snapFile.writeAsBytesSync(original);
-    snapFile.deleteSync();
+    snapFile
+      ..writeAsBytesSync(original)
+      ..deleteSync();
     await expectLater(
       Efs.openWorkspace(repoPath, 'fork1'),
       throwsA(

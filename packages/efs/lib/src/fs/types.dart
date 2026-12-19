@@ -9,6 +9,8 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 /// Kind of a virtual inode. Device/FIFO/socket inodes imported from
 /// foreign databases are reported as [other] and never activated.
 enum FileType {
@@ -41,8 +43,10 @@ const int maxReadFileBytes = 16 * 1024 * 1024;
 /// [generation] + [ino] form the durable identity: inode numbers are
 /// never reused within a generation, and a generation change (restore)
 /// stales every handle and cursor.
+@immutable
 final class FileStat {
-  const FileStat({
+  /// Creates an immutable metadata snapshot of one inode.
+  const new({
     required this.generation,
     required this.ino,
     required this.type,
@@ -71,6 +75,8 @@ final class FileStat {
 
   /// Owner uid/gid (stored verbatim; enforced only via configured policy).
   final int uid;
+
+  /// Owner group id.
   final int gid;
 
   /// Stored dentry count (`fs_inode.nlink`); root is 1.
@@ -141,8 +147,10 @@ final class FileStat {
 }
 
 /// One directory entry from a [DirectoryPage].
+@immutable
 final class DirectoryEntry {
-  const DirectoryEntry({
+  /// Creates a directory entry.
+  const new({
     required this.name,
     required this.ino,
     required this.type,
@@ -178,10 +186,10 @@ final class DirectoryEntry {
 /// page was taken, a non-pinned cursor is invalidated.
 final class DirectoryPage {
   /// Creates a page from [entries] (copied unmodifiable).
-  DirectoryPage({
+  new({
     required List<DirectoryEntry> entries,
-    this.nextCursor,
     required this.revision,
+    this.nextCursor,
   }) : entries = List.unmodifiable(entries);
 
   /// Entries in this page, ordered by name bytewise.
@@ -213,7 +221,7 @@ enum ReadConsistency {
 /// A null [end] means "to end of file".
 final class ByteRange {
   /// Creates a range; throws [ArgumentError] on negative/out-of-order bounds.
-  ByteRange({required this.start, this.end}) {
+  new({required this.start, this.end}) {
     if (start < 0) {
       throw ArgumentError.value(start, 'start', 'must be >= 0');
     }
@@ -235,7 +243,7 @@ final class ByteRange {
 /// Options for whole-file writes.
 final class WriteFileOptions {
   /// Creates write options.
-  const WriteFileOptions({
+  const new({
     this.createParents = false,
     this.mode = defaultFileMode,
   });
@@ -250,7 +258,7 @@ final class WriteFileOptions {
 /// Options for opening a [FileHandle].
 final class OpenFileOptions {
   /// Creates open options.
-  const OpenFileOptions({
+  const new({
     this.create = false,
     this.exclusive = false,
     this.append = false,
@@ -281,7 +289,8 @@ final class OpenFileOptions {
 /// Partial metadata update for `VirtualFileSystem.setMetadata`.
 /// Null fields are left unchanged.
 final class MetadataUpdate {
-  const MetadataUpdate({
+  /// Creates a metadata update; null fields are left unchanged.
+  const new({
     this.mode,
     this.uid,
     this.gid,
@@ -352,7 +361,7 @@ abstract interface class FileHandle {
   Future<void> close();
 }
 
-/// The virtual filesystem surface of a [Workspace].
+/// The virtual filesystem surface of a `Workspace`.
 ///
 /// All paths are absolute virtual paths (`/`-rooted, `/`-separated);
 /// host paths are never accepted here. Every mutation is one SQLite

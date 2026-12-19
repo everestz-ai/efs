@@ -31,14 +31,13 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:efs/src/db/schema.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/diagnostics.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/workspace/workspace.dart';
 import 'package:path/path.dart' as p;
-
-import '../diagnostics.dart';
-import '../errors.dart';
-import '../workspace/workspace.dart';
-import 'schema.dart';
-import 'system_database.dart';
-import 'txn.dart';
 
 /// Stage rows reaped per startup-sweep transaction (bounded sweep).
 const int _sweepStageBatch = 64;
@@ -57,25 +56,14 @@ const int _sweepNodeLimit = 100000;
 /// the next acquirer recovers, which is exactly the desired semantics:
 /// the lock is the transaction, not the row.
 final class _OwnerLock {
-  _OwnerLock._(this._db, this.ownerId);
-
-  final Database _db;
-
-  /// Random identity of this owner handle; stamped on stages and audit
-  /// runs so the next owner's sweep can tell dead-owner rows apart.
-  final String ownerId;
-
-  bool _released = false;
-
   /// Acquires ownership for the database at [canonicalDataPath], or
   /// throws `busy` when another owner holds it.
-  static _OwnerLock acquire(String canonicalDataPath) {
+  factory acquire(String canonicalDataPath) {
     final ownerId = ManagedDatabase._randomHex(16);
     final Database db;
     try {
       db = Database.open(
         '$canonicalDataPath.owner',
-        mode: OpenMode.readWriteCreate,
       );
     } on SqliteException catch (error) {
       throw _wrapOwnerError(error);
@@ -83,22 +71,24 @@ final class _OwnerLock {
     try {
       // Fail fast: a contended owner lock is a definitive `busy`, not a
       // reason to block open for the data busy-timeout.
-      db.execute('PRAGMA busy_timeout = 0');
-      db.execute(
-        'CREATE TABLE IF NOT EXISTS efs_owner ('
-        'singleton INTEGER PRIMARY KEY CHECK (singleton = 1), '
-        'owner_id TEXT NOT NULL, acquired_us INTEGER NOT NULL, '
-        'workspace_id TEXT) STRICT',
-      );
-      db.execute('BEGIN IMMEDIATE');
-      db.execute(
-        'INSERT INTO efs_owner (singleton, owner_id, acquired_us, workspace_id) '
-        'VALUES (1, ?, ?, NULL) '
-        'ON CONFLICT(singleton) DO UPDATE SET '
-        'owner_id = excluded.owner_id, '
-        'acquired_us = excluded.acquired_us, workspace_id = NULL',
-        [ownerId, DateTime.now().toUtc().microsecondsSinceEpoch],
-      );
+      db
+        ..execute('PRAGMA busy_timeout = 0')
+        ..execute(
+          'CREATE TABLE IF NOT EXISTS efs_owner ( '
+          'singleton INTEGER PRIMARY KEY CHECK (singleton = 1), '
+          'owner_id TEXT NOT NULL, acquired_us INTEGER NOT NULL, '
+          'workspace_id TEXT) STRICT',
+        )
+        ..execute('BEGIN IMMEDIATE')
+        ..execute(
+          'INSERT INTO efs_owner '
+          '(singleton, owner_id, acquired_us, workspace_id) '
+          'VALUES (1, ?, ?, NULL) '
+          'ON CONFLICT(singleton) DO UPDATE SET '
+          'owner_id = excluded.owner_id, '
+          'acquired_us = excluded.acquired_us, workspace_id = NULL',
+          [ownerId, DateTime.now().toUtc().microsecondsSinceEpoch],
+        );
       return _OwnerLock._(db, ownerId);
     } on SqliteException catch (error) {
       db.close();
@@ -108,6 +98,16 @@ final class _OwnerLock {
       rethrow;
     }
   }
+
+  new _(this._db, this.ownerId);
+
+  final Database _db;
+
+  /// Random identity of this owner handle; stamped on stages and audit
+  /// runs so the next owner's sweep can tell dead-owner rows apart.
+  final String ownerId;
+
+  bool _released = false;
 
   static EfsException _wrapOwnerError(SqliteException error) {
     // SQLITE_BUSY (5) / SQLITE_BUSY_SNAPSHOT (517): another owner holds
@@ -149,31 +149,6 @@ final class _OwnerLock {
 
 /// An opened managed database plus its immutable-at-open [info].
 final class ManagedDatabase {
-  ManagedDatabase._(
-    this.database,
-    this.info, {
-    required this.ownerId,
-    this._ownerLock,
-  });
-
-  /// The raw SQLite connection. Internal to the `efs` package: callers
-  /// outside this package must go through the public `Workspace` API.
-  final Database database;
-
-  /// Workspace identity/configuration observed at open.
-  final WorkspaceInfo info;
-
-  /// Identity of this handle as workspace owner (stage/audit owner_id).
-  /// Fresh per writable open; ephemeral for `:memory:`/read-only.
-  final String ownerId;
-
-  final _OwnerLock? _ownerLock;
-
-  bool _closed = false;
-
-  /// Whether [close] has been called.
-  bool get isClosed => _closed;
-
   /// Opens (and, with `options.create`, bootstraps) the database at
   /// [path]. `:memory:` opens an ephemeral database (tests/tools).
   ///
@@ -181,7 +156,7 @@ final class ManagedDatabase {
   /// (unsupported creation chunk size, negative timeout) and
   /// [EfsException] for all database-state failures. Host paths and SQL
   /// are never included in exception messages.
-  static ManagedDatabase open(String path, OpenOptions options) {
+  factory open(String path, OpenOptions options) {
     if (path.isEmpty) {
       throw ArgumentError.value(path, 'path', 'must not be empty');
     }
@@ -307,6 +282,31 @@ final class ManagedDatabase {
     }
   }
 
+  new _(
+    this.database,
+    this.info, {
+    required this.ownerId,
+    this._ownerLock,
+  });
+
+  /// The raw SQLite connection. Internal to the `efs` package: callers
+  /// outside this package must go through the public `Workspace` API.
+  final Database database;
+
+  /// Workspace identity/configuration observed at open.
+  final WorkspaceInfo info;
+
+  /// Identity of this handle as workspace owner (stage/audit owner_id).
+  /// Fresh per writable open; ephemeral for `:memory:`/read-only.
+  final String ownerId;
+
+  final _OwnerLock? _ownerLock;
+
+  bool _closed = false;
+
+  /// Whether [close] has been called.
+  bool get isClosed => _closed;
+
   /// Closes the connection, then releases ownership. Idempotent.
   /// Shutdown order: connections first, ownership last.
   void close() {
@@ -367,7 +367,7 @@ final class ManagedDatabase {
         if (rows.isEmpty) return 0;
         var nodes = 0;
         for (final row in rows) {
-          final root = row['root_ino'] as int;
+          final root = row['root_ino']! as int;
           // Breadth-first collect of the staged subtree (bounded).
           final inos = <int>[];
           final queue = [root];
@@ -387,7 +387,7 @@ final class ManagedDatabase {
               [ino],
             );
             for (final child in children) {
-              final childIno = child['ino'] as int;
+              final childIno = child['ino']! as int;
               if (seen.add(childIno)) queue.add(childIno);
             }
           }
@@ -397,10 +397,11 @@ final class ManagedDatabase {
             db.execute('DELETE FROM fs_dentry WHERE parent_ino = ?', [ino]);
           }
           for (final ino in inos) {
-            db.execute('DELETE FROM fs_data WHERE ino = ?', [ino]);
-            db.execute('DELETE FROM fs_symlink WHERE ino = ?', [ino]);
-            db.execute('DELETE FROM efs_inode_rev WHERE ino = ?', [ino]);
-            db.execute('DELETE FROM fs_inode WHERE ino = ?', [ino]);
+            db
+              ..execute('DELETE FROM fs_data WHERE ino = ?', [ino])
+              ..execute('DELETE FROM fs_symlink WHERE ino = ?', [ino])
+              ..execute('DELETE FROM efs_inode_rev WHERE ino = ?', [ino])
+              ..execute('DELETE FROM fs_inode WHERE ino = ?', [ino]);
           }
         }
         return rows.length;
@@ -422,16 +423,18 @@ final class ManagedDatabase {
         final db = txn.db;
         final rows = db.select(
           'SELECT ino FROM fs_inode WHERE nlink = 0 AND ino <> ? '
-          'AND NOT EXISTS (SELECT 1 FROM fs_dentry d WHERE d.ino = fs_inode.ino) '
+          'AND NOT EXISTS (SELECT 1 FROM fs_dentry d '
+          'WHERE d.ino = fs_inode.ino) '
           'ORDER BY ino LIMIT ?',
           [rootIno, _sweepInodeBatch],
         );
         for (final row in rows) {
-          final ino = row['ino'] as int;
-          db.execute('DELETE FROM fs_data WHERE ino = ?', [ino]);
-          db.execute('DELETE FROM fs_symlink WHERE ino = ?', [ino]);
-          db.execute('DELETE FROM efs_inode_rev WHERE ino = ?', [ino]);
-          db.execute('DELETE FROM fs_inode WHERE ino = ?', [ino]);
+          final ino = row['ino']! as int;
+          db
+            ..execute('DELETE FROM fs_data WHERE ino = ?', [ino])
+            ..execute('DELETE FROM fs_symlink WHERE ino = ?', [ino])
+            ..execute('DELETE FROM efs_inode_rev WHERE ino = ?', [ino])
+            ..execute('DELETE FROM fs_inode WHERE ino = ?', [ino]);
         }
         return rows.length;
       });
@@ -458,17 +461,19 @@ final class ManagedDatabase {
     OpenOptions options, {
     required bool isMemory,
   }) {
-    database.execute('PRAGMA foreign_keys = ON');
-    database.execute(
-      'PRAGMA busy_timeout = ${options.busyTimeout.inMilliseconds}',
-    );
+    database
+      ..execute('PRAGMA foreign_keys = ON')
+      ..execute(
+        'PRAGMA busy_timeout = ${options.busyTimeout.inMilliseconds}',
+      );
     if (isMemory || options.readOnly) return;
     final journal = database.select('PRAGMA journal_mode = WAL');
     final mode = journal.isEmpty ? '' : '${journal.first['journal_mode']}';
     if (mode != 'wal') {
       throw EfsException(
         EfsErrorCode.ioError,
-        'could not enable WAL journal mode (got: ${mode.isEmpty ? 'none' : mode})',
+        'could not enable WAL journal mode '
+        '(got: ${mode.isEmpty ? 'none' : mode})',
       );
     }
     database.execute(
@@ -539,15 +544,14 @@ final class ManagedDatabase {
         .toString();
     database.execute('BEGIN IMMEDIATE');
     try {
-      for (final statement in migration2Ddl) {
-        database.execute(statement);
-      }
-      database.execute(
-        'INSERT INTO efs_migration(version, applied_us, migration_hash) '
-        'VALUES (?, ?, ?)',
-        [managedSchemaVersion, nowUs, hash],
-      );
-      database.execute('COMMIT');
+      migration2Ddl.forEach(database.execute);
+      database
+        ..execute(
+          'INSERT INTO efs_migration(version, applied_us, migration_hash) '
+          'VALUES (?, ?, ?)',
+          [managedSchemaVersion, nowUs, hash],
+        )
+        ..execute('COMMIT');
     } on Object {
       try {
         database.execute('ROLLBACK');
@@ -570,42 +574,52 @@ final class ManagedDatabase {
 
     database.execute('BEGIN IMMEDIATE');
     try {
-      for (final statement in [...portableDdl, ...managedDdl]) {
-        database.execute(statement);
-      }
-      database.execute(
-        'INSERT INTO fs_config(key, value) VALUES (?, ?), (?, ?)',
-        [
-          'schema_version',
-          portableSchemaVersion,
-          'chunk_size',
-          '$defaultChunkSize',
-        ],
-      );
-      database.execute(
-        '''INSERT INTO fs_inode
+      [...portableDdl, ...managedDdl].forEach(database.execute);
+      database
+        ..execute(
+          'INSERT INTO fs_config(key, value) VALUES (?, ?), (?, ?)',
+          [
+            'schema_version',
+            portableSchemaVersion,
+            'chunk_size',
+            '$defaultChunkSize',
+          ],
+        )
+        ..execute(
+          '''
+INSERT INTO fs_inode
              (ino, mode, nlink, uid, gid, size,
               atime, mtime, ctime, rdev,
               atime_nsec, mtime_nsec, ctime_nsec)
            VALUES (?, ?, 1, 0, 0, 0, ?, ?, ?, 0, ?, ?, ?)''',
-        [rootIno, rootMode, nowSec, nowSec, nowSec, nowNsec, nowNsec, nowNsec],
-      );
-      database.execute('INSERT INTO efs_inode_rev(ino, rev) VALUES (?, 1)', [
-        rootIno,
-      ]);
-      database.execute(
-        '''INSERT INTO efs_space
+          [
+            rootIno,
+            rootMode,
+            nowSec,
+            nowSec,
+            nowSec,
+            nowNsec,
+            nowNsec,
+            nowNsec,
+          ],
+        )
+        ..execute('INSERT INTO efs_inode_rev(ino, rev) VALUES (?, 1)', [
+          rootIno,
+        ])
+        ..execute(
+          '''
+INSERT INTO efs_space
              (singleton, workspace_id, epoch, profile, revision,
               event_floor, logical_bytes)
            VALUES (1, ?, ?, ?, 0, 0, 0)''',
-        [workspaceId, epoch, profileDense],
-      );
-      database.execute(
-        'INSERT INTO efs_migration(version, applied_us, migration_hash) '
-        'VALUES (?, ?, ?)',
-        [managedSchemaVersion, nowUs, migrationHash],
-      );
-      database.execute('COMMIT');
+          [workspaceId, epoch, profileDense],
+        )
+        ..execute(
+          'INSERT INTO efs_migration(version, applied_us, migration_hash) '
+          'VALUES (?, ?, ?)',
+          [managedSchemaVersion, nowUs, migrationHash],
+        )
+        ..execute('COMMIT');
     } on Object {
       try {
         database.execute('ROLLBACK');

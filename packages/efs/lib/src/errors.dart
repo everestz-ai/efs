@@ -83,11 +83,11 @@ enum EfsErrorCode {
 /// The single exception type thrown across the Efs public API.
 final class EfsException implements Exception {
   /// Creates an exception with an explicit [code] and [message].
-  const EfsException(this.code, this.message, {this.path, this.cause});
+  const new(this.code, this.message, {this.path, this.cause});
 
   /// Creates an `unsupported` exception for a not-yet-implemented
   /// operation. [message] must say what is missing.
-  const EfsException.unsupported(this.message, {this.path})
+  const new unsupported(this.message, {this.path})
     : code = EfsErrorCode.unsupported,
       cause = null;
 

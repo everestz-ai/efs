@@ -413,7 +413,7 @@ void main() {
         expect(second.entries.map((e) => e.seq), [3, 4]);
         expect(second.hasMore, isFalse);
 
-        final fresh = await ws.audit.timeline(limit: 100);
+        final fresh = await ws.audit.timeline();
         expect(fresh.highWaterSeq, 6);
         expect(fresh.entries.map((e) => e.seq), [1, 2, 3, 4, 5, 6]);
         // Pending-as-of-high-water: fresh view resolves c2's terminal.

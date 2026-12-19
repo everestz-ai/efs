@@ -35,7 +35,7 @@ void main() {
     ws = grantWorkspace(efs);
   });
 
-  tearDown(() async => efs.close());
+  tearDown(() => efs.close());
 
   test(
     'FS+KV+audit batch is atomic: last-command failure rolls back all',
@@ -57,7 +57,7 @@ void main() {
                 result: {'ok': true},
               ),
               // Fails last: the whole batch must disappear.
-              FsRenameCommand('/missing', '/x'),
+              const FsRenameCommand('/missing', '/x'),
             ],
           ),
         ),
@@ -171,17 +171,17 @@ void main() {
     final result = await ws.commit(
       WriteBatch(
         commands: [
-          FsMkdirCommand('/d'),
+          const FsMkdirCommand('/d'),
           FsWriteFileCommand('/d/a', bytesOf('A')),
-          FsCopyCommand('/d/a', '/d/b'),
-          FsRenameCommand('/d/b', '/d/c'),
-          FsLinkCommand('/d/a', '/d/hard'),
-          FsSymlinkCommand('/d/a', '/d/sym'),
-          FsSetMetadataCommand(
+          const FsCopyCommand('/d/a', '/d/b'),
+          const FsRenameCommand('/d/b', '/d/c'),
+          const FsLinkCommand('/d/a', '/d/hard'),
+          const FsSymlinkCommand('/d/a', '/d/sym'),
+          const FsSetMetadataCommand(
             '/d/c',
-            const MetadataUpdate(mode: 384), // 0o600
+            MetadataUpdate(mode: 384), // 0o600
           ),
-          FsRemoveCommand('/d/hard'),
+          const FsRemoveCommand('/d/hard'),
         ],
       ),
     );
@@ -219,7 +219,7 @@ void main() {
         WriteBatch(
           commands: [
             FsWriteFileCommand('/x', bytesOf('data')),
-            FsMkdirCommand('/existing'),
+            const FsMkdirCommand('/existing'),
           ],
         ),
       ),
@@ -233,21 +233,21 @@ void main() {
     final result = await ws.commit(
       WriteBatch(
         commands: [
-          AuditBeginRunCommand(id: 'run-1', agentId: 'a', sessionId: 's'),
-          AuditBeginCallCommand(
+          const AuditBeginRunCommand(id: 'run-1', agentId: 'a', sessionId: 's'),
+          const AuditBeginCallCommand(
             'run-1',
             id: 'call-1',
             name: 'tool',
             parameters: {'token': 'CANARY-batch'},
           ),
           FsWriteFileCommand('/attr', bytesOf('v'), callId: 'call-1'),
-          KvSetCommand('k', 1, callId: 'call-1'),
-          AuditFinishCallCommand(
+          const KvSetCommand('k', 1, callId: 'call-1'),
+          const AuditFinishCallCommand(
             'call-1',
             status: AuditStatus.succeeded,
             result: {'ok': true},
           ),
-          AuditEndRunCommand('run-1', status: AuditStatus.succeeded),
+          const AuditEndRunCommand('run-1', status: AuditStatus.succeeded),
         ],
       ),
     );
@@ -268,7 +268,7 @@ void main() {
       ws.commit(
         WriteBatch(
           commands: [
-            KvSetCommand('before', 1),
+            const KvSetCommand('before', 1),
             FsWriteFileCommand('/y', bytesOf('y'), callId: 'no-such-call'),
           ],
         ),

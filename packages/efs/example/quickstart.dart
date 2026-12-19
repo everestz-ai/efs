@@ -30,11 +30,12 @@ Future<void> main() async {
       ),
     );
 
-    stdout.writeln('workspace : ${efs.info.workspaceId}');
-    stdout.writeln(
-      'schema    : ${efs.info.schemaVersion} '
-      '(chunk ${efs.info.chunkSize})',
-    );
+    stdout
+      ..writeln('workspace : ${efs.info.workspaceId}')
+      ..writeln(
+        'schema    : ${efs.info.schemaVersion} '
+        '(chunk ${efs.info.chunkSize})',
+      );
 
     await workspace.fs.mkdir('/notes');
     await workspace.fs.writeFile(

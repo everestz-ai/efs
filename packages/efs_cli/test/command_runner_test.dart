@@ -147,7 +147,7 @@ void main() {
       final result = await runCli(['--json', 'mount']);
       expect(result.code, exitConfig);
       final json = jsonDecode(result.out.single) as Map<String, Object?>;
-      final error = json['error'] as Map<String, Object?>;
+      final error = json['error']! as Map<String, Object?>;
       expect(error['code'], 'unsupported');
       expect(error['message'], contains('Phase 11'));
     });

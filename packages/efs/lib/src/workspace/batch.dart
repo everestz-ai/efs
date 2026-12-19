@@ -17,28 +17,28 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-import '../audit/audit.dart';
-import '../audit/engine.dart';
-import '../db/database.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart';
-import '../errors.dart';
-import '../fs/engine.dart';
-import '../fs/path.dart';
-import '../fs/resolver.dart';
-import '../fs/types.dart';
-import '../kv/engine.dart';
-import '../kv/kv.dart';
-import 'workspace.dart';
+import 'package:efs/src/audit/audit.dart';
+import 'package:efs/src/audit/engine.dart';
+import 'package:efs/src/db/database.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/fs/engine.dart';
+import 'package:efs/src/fs/path.dart';
+import 'package:efs/src/fs/resolver.dart';
+import 'package:efs/src/fs/types.dart';
+import 'package:efs/src/kv/engine.dart';
+import 'package:efs/src/kv/kv.dart';
+import 'package:efs/src/workspace/workspace.dart';
 
 /// A command after pre-txn validation (encoding, keys, TTL shape), so
 /// the applying transaction only does bound-parameter SQL.
 sealed class _PreparedCommand {
-  const _PreparedCommand();
+  const new();
 }
 
 final class _PreparedSet extends _PreparedCommand {
-  const _PreparedSet(
+  const new(
     this.namespace,
     this.key,
     this.encoded,
@@ -55,7 +55,7 @@ final class _PreparedSet extends _PreparedCommand {
 }
 
 final class _PreparedDelete extends _PreparedCommand {
-  const _PreparedDelete(
+  const new(
     this.namespace,
     this.key,
     this.expectedVersion,
@@ -68,7 +68,7 @@ final class _PreparedDelete extends _PreparedCommand {
 }
 
 final class _PreparedCas extends _PreparedCommand {
-  const _PreparedCas(
+  const new(
     this.namespace,
     this.key,
     this.expectedVersion,
@@ -87,7 +87,7 @@ final class _PreparedCas extends _PreparedCommand {
 }
 
 final class _PreparedFsWrite extends _PreparedCommand {
-  const _PreparedFsWrite(
+  const new(
     this.parsed,
     this.path,
     this.bytes,
@@ -102,7 +102,7 @@ final class _PreparedFsWrite extends _PreparedCommand {
 }
 
 final class _PreparedFsMkdir extends _PreparedCommand {
-  const _PreparedFsMkdir(
+  const new(
     this.parsed,
     this.path,
     this.parents,
@@ -117,7 +117,7 @@ final class _PreparedFsMkdir extends _PreparedCommand {
 }
 
 final class _PreparedFsRemove extends _PreparedCommand {
-  const _PreparedFsRemove(this.parsed, this.path, this.recursive, this.callId);
+  const new(this.parsed, this.path, this.recursive, this.callId);
   final VirtualPath parsed;
   final String path;
   final bool recursive;
@@ -125,7 +125,7 @@ final class _PreparedFsRemove extends _PreparedCommand {
 }
 
 final class _PreparedFsRename extends _PreparedCommand {
-  const _PreparedFsRename(
+  const new(
     this.src,
     this.dst,
     this.source,
@@ -140,7 +140,7 @@ final class _PreparedFsRename extends _PreparedCommand {
 }
 
 final class _PreparedFsCopy extends _PreparedCommand {
-  const _PreparedFsCopy(
+  const new(
     this.src,
     this.dst,
     this.source,
@@ -157,7 +157,7 @@ final class _PreparedFsCopy extends _PreparedCommand {
 }
 
 final class _PreparedFsLink extends _PreparedCommand {
-  const _PreparedFsLink(
+  const new(
     this.src,
     this.dst,
     this.source,
@@ -172,7 +172,7 @@ final class _PreparedFsLink extends _PreparedCommand {
 }
 
 final class _PreparedFsSymlink extends _PreparedCommand {
-  const _PreparedFsSymlink(this.parsed, this.path, this.target, this.callId);
+  const new(this.parsed, this.path, this.target, this.callId);
   final VirtualPath parsed;
   final String path;
   final String target;
@@ -180,7 +180,7 @@ final class _PreparedFsSymlink extends _PreparedCommand {
 }
 
 final class _PreparedFsSetMetadata extends _PreparedCommand {
-  const _PreparedFsSetMetadata(
+  const new(
     this.parsed,
     this.path,
     this.update,
@@ -193,7 +193,7 @@ final class _PreparedFsSetMetadata extends _PreparedCommand {
 }
 
 final class _PreparedAuditBeginRun extends _PreparedCommand {
-  const _PreparedAuditBeginRun(
+  const new(
     this.id,
     this.agentId,
     this.sessionId,
@@ -206,7 +206,7 @@ final class _PreparedAuditBeginRun extends _PreparedCommand {
 }
 
 final class _PreparedAuditBeginCall extends _PreparedCommand {
-  const _PreparedAuditBeginCall(
+  const new(
     this.id,
     this.runId,
     this.name,
@@ -221,7 +221,7 @@ final class _PreparedAuditBeginCall extends _PreparedCommand {
 }
 
 final class _PreparedAuditFinishCall extends _PreparedCommand {
-  const _PreparedAuditFinishCall(
+  const new(
     this.callId,
     this.status,
     this.resultJson,
@@ -236,7 +236,7 @@ final class _PreparedAuditFinishCall extends _PreparedCommand {
 }
 
 final class _PreparedAuditEndRun extends _PreparedCommand {
-  const _PreparedAuditEndRun(this.runId, this.status, this.errorJson);
+  const new(this.runId, this.status, this.errorJson);
   final String runId;
   final AuditStatus status;
   final String? errorJson;
@@ -259,7 +259,8 @@ void _validateCallId(String? callId) {
 /// and audit engines' txn-scoped `apply*` methods — one transaction
 /// for the whole batch (FS + KV + audit + events + receipt).
 final class BatchEngine {
-  BatchEngine(this._database, this._kv, this._fs, this._audit);
+  /// Creates a batch engine over one managed connection.
+  new(this._database, this._kv, this._fs, this._audit);
 
   final ManagedDatabase _database;
   final KvEngine _kv;
@@ -934,10 +935,11 @@ final class BatchEngine {
     );
     if (rows.isEmpty) return null;
     final row = rows.first;
-    final expiresUs = row['expires_us'] as int;
+    final expiresUs = row['expires_us']! as int;
     if (expiresUs <= txn.timeUs) {
       txn.db.execute(
-        'DELETE FROM efs_request_receipt WHERE client_id = ? AND request_id = ?',
+        'DELETE FROM efs_request_receipt '
+        'WHERE client_id = ? AND request_id = ?',
         [txn.space.workspaceId, requestId],
       );
       return null;
@@ -994,7 +996,7 @@ final class BatchEngine {
     CommitResult commit,
   ) {
     txn.db.execute(
-      'INSERT INTO efs_request_receipt'
+      'INSERT INTO efs_request_receipt '
       '(client_id, request_id, fingerprint, result_json, expires_us) '
       'VALUES (?, ?, ?, ?, ?)',
       [
@@ -1291,7 +1293,11 @@ final class BatchEngine {
         return '[${value.map(_canonicalJson).join(',')}]';
       case Map():
         final keys = value.keys.map((k) => '$k').toList()..sort();
-        return '{${keys.map((k) => '${jsonEncode(k)}:${_canonicalJson(value[k])}').join(',')}}';
+        final entries = [
+          for (final key in keys)
+            '${jsonEncode(key)}:${_canonicalJson(value[key])}',
+        ];
+        return '{${entries.join(',')}}';
       default:
         // Pre-txn validation rejects non-JSON shapes before fingerprint
         // matters for execution; encode a stable placeholder here.

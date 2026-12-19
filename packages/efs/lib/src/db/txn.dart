@@ -13,9 +13,9 @@ library;
 import 'dart:convert';
 import 'dart:math';
 
-import '../errors.dart';
-import '../events.dart';
-import 'system_database.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/events.dart';
 
 /// UTC microseconds since the epoch, sampled once per operation/txn.
 int nowUs() => DateTime.now().toUtc().microsecondsSinceEpoch;
@@ -45,7 +45,8 @@ String newTxId() {
 
 /// The `efs_space` singleton row as observed by one operation.
 final class SpaceState {
-  const SpaceState({
+  /// Creates a snapshot of the `efs_space` singleton row.
+  const new({
     required this.workspaceId,
     required this.epoch,
     required this.revision,
@@ -122,7 +123,7 @@ int maxEventSeq(Database db) {
 /// One in-flight write transaction: sampled time, tx id, the single
 /// revision bump, and ordinal-ordered event insertion.
 final class WriteTxn {
-  WriteTxn._(this.db, this.space, this.txId, this.timeUs);
+  new _(this.db, this.space, this.txId, this.timeUs);
 
   /// Raw connection (internal to the package).
   final Database db;
@@ -220,8 +221,9 @@ final class WriteTxn {
       throw StateError('insertEvent requires bumpRevision first');
     }
     db.execute(
-      'INSERT INTO efs_event'
-      '(tx_id, ordinal, time_us, domain, kind, subject, destination, inode, call_id) '
+      'INSERT INTO efs_event '
+      '(tx_id, ordinal, time_us, domain, kind, subject, destination, inode, '
+      'call_id) '
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         txId,

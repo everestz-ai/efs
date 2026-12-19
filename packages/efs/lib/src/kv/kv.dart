@@ -6,8 +6,8 @@
 /// table so it survives portable export. Named namespaces
 /// add binary values, TTL, and revisions via `efs_kv_extra`/`efs_kv_meta`
 /// while keeping the same contract. A missing key is distinct from a
-/// stored JSON `null`: [get] returns a [KvEntry] or null, never a bare
-/// nullable value that conflates the two.
+/// stored JSON `null`: [KvNamespace.get] returns a [KvEntry] or null,
+/// never a bare nullable value that conflates the two.
 ///
 /// The engine in `src/kv/engine.dart` implements this contract
 /// directly on the managed connection: one write transaction per op,
@@ -16,7 +16,8 @@ library;
 
 import 'dart:typed_data';
 
-import '../events.dart';
+import 'package:efs/src/events.dart';
+import 'package:meta/meta.dart';
 
 /// Name of the default (portable `kv_store`) namespace.
 const String defaultKvNamespace = 'default';
@@ -40,8 +41,10 @@ const int maxKvNamespaceBytes = 128;
 ///
 /// Delete+recreate cannot satisfy an old token (ABA prevention)
 /// because the revision is monotonic per workspace.
+@immutable
 final class KvVersion {
-  const KvVersion({required this.epoch, required this.revision});
+  /// Creates a revision marker within one workspace generation.
+  const new({required this.epoch, required this.revision});
 
   /// Workspace generation the revision belongs to.
   final String epoch;
@@ -62,7 +65,8 @@ final class KvVersion {
 
 /// A KV entry with its version and expiry.
 final class KvEntry {
-  const KvEntry({
+  /// Creates a KV entry with its version and optional expiry.
+  const new({
     required this.key,
     required this.value,
     required this.version,
@@ -92,7 +96,7 @@ final class KvEntry {
 /// One keyset-paginated KV listing page, ordered by key bytewise.
 final class KvPage {
   /// Creates a page from [entries] (copied unmodifiable).
-  KvPage({required List<KvEntry> entries, this.nextCursor})
+  new({required List<KvEntry> entries, this.nextCursor})
     : entries = List.unmodifiable(entries);
 
   /// Entries in this page.

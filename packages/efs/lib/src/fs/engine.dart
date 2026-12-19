@@ -23,16 +23,16 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../db/schema.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart';
-import '../errors.dart';
-import '../events.dart';
-import '../workspace/workspace.dart';
-import 'chunks.dart';
-import 'path.dart';
-import 'resolver.dart';
-import 'types.dart';
+import 'package:efs/src/db/schema.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/events.dart';
+import 'package:efs/src/fs/chunks.dart';
+import 'package:efs/src/fs/path.dart';
+import 'package:efs/src/fs/resolver.dart';
+import 'package:efs/src/fs/types.dart';
+import 'package:efs/src/workspace/workspace.dart';
 
 /// Maximum payload of one streaming/handle window.
 const int maxWindowBytes = 1024 * 1024;
@@ -61,7 +61,7 @@ String _randomHex(int byteCount) {
 }
 
 final class _Stamp {
-  const _Stamp(this.us);
+  const new(this.us);
   final int us;
   int get sec => us ~/ 1000000;
   int get nsec => (us % 1000000) * 1000;
@@ -74,7 +74,7 @@ _Stamp _now() => _Stamp(DateTime.now().toUtc().microsecondsSinceEpoch);
 /// workspace revision bump before the first event, and logical-byte
 /// adjustment.
 final class _WriteCtx {
-  _WriteCtx(this._engine, this._txn);
+  new(this._engine, this._txn);
 
   final FsEngine _engine;
   final WriteTxn _txn;
@@ -114,7 +114,8 @@ final class _WriteCtx {
 
 /// Canonical filesystem engine over one managed connection.
 final class FsEngine implements VirtualFileSystem {
-  FsEngine({
+  /// Creates an engine over one managed connection.
+  new({
     required this._db,
     required WorkspaceInfo info,
     this._onCommitted,
@@ -132,7 +133,7 @@ final class FsEngine implements VirtualFileSystem {
   final String _ownerId;
 
   /// COW base snapshot connection (read-only), or null for dense
-  /// workspaces. Owned by the caller via [onCloseBase].
+  /// workspaces. Owned by the caller via [_onCloseBase].
   final Database? _baseDb;
   final void Function()? _onCloseBase;
 
@@ -210,8 +211,8 @@ final class FsEngine implements VirtualFileSystem {
     final ref = rows.isEmpty
         ? null
         : (
-            baseIno: rows.first['base_ino'] as int,
-            inheritBytes: rows.first['inherit_bytes'] as int,
+            baseIno: rows.first['base_ino']! as int,
+            inheritBytes: rows.first['inherit_bytes']! as int,
           );
     _refs[ino] = ref;
     return ref;
@@ -336,6 +337,7 @@ final class FsEngine implements VirtualFileSystem {
   void _updateInode(
     Database db,
     int ino, {
+    required int ctimeUs,
     int? size,
     int? mode,
     int? nlink,
@@ -343,7 +345,6 @@ final class FsEngine implements VirtualFileSystem {
     int? gid,
     int? atimeUs,
     int? mtimeUs,
-    required int ctimeUs,
     bool bumpRev = true,
   }) {
     final sets = <String>[];
@@ -387,8 +388,8 @@ final class FsEngine implements VirtualFileSystem {
     Database db, {
     required int mode,
     required int nlink,
-    int size = 0,
     required _Stamp stamp,
+    int size = 0,
     String? symlinkTarget,
   }) {
     db.execute(
@@ -450,10 +451,11 @@ final class FsEngine implements VirtualFileSystem {
 
   void _reapInode(Database db, int ino) {
     _refs.remove(ino);
-    db.execute('DELETE FROM fs_data WHERE ino = ?', [ino]);
-    db.execute('DELETE FROM fs_symlink WHERE ino = ?', [ino]);
-    db.execute('DELETE FROM efs_inode_rev WHERE ino = ?', [ino]);
-    db.execute('DELETE FROM fs_inode WHERE ino = ?', [ino]);
+    db
+      ..execute('DELETE FROM fs_data WHERE ino = ?', [ino])
+      ..execute('DELETE FROM fs_symlink WHERE ino = ?', [ino])
+      ..execute('DELETE FROM efs_inode_rev WHERE ino = ?', [ino])
+      ..execute('DELETE FROM fs_inode WHERE ino = ?', [ino]);
   }
 
   /// Removes an entry's dentry with link-count/logical accounting; reaps
@@ -748,18 +750,18 @@ final class FsEngine implements VirtualFileSystem {
   // metadata
 
   @override
-  Future<FileStat> stat(String path) async {
+  Future<FileStat> stat(String path) => Future.sync(() {
     final parsed = _parse(path);
     return _read((db) => _resolver(db).resolve(parsed).stat!);
-  }
+  });
 
   @override
-  Future<FileStat> lstat(String path) async {
+  Future<FileStat> lstat(String path) => Future.sync(() {
     final parsed = _parse(path);
     return _read(
       (db) => _resolver(db).resolve(parsed, followFinal: false).stat!,
     );
-  }
+  });
 
   @override
   Future<bool> exists(String path) async {
@@ -802,7 +804,7 @@ final class FsEngine implements VirtualFileSystem {
     String path, {
     String? cursor,
     int limit = 100,
-  }) async {
+  }) => Future.sync(() {
     if (limit <= 0) {
       throw ArgumentError.value(limit, 'limit', 'must be positive');
     }
@@ -855,9 +857,9 @@ final class FsEngine implements VirtualFileSystem {
       final entries = [
         for (final row in pageRows)
           DirectoryEntry(
-            name: row['name'] as String,
-            ino: row['ino'] as int,
-            type: fileTypeOfMode(row['mode'] as int),
+            name: row['name']! as String,
+            ino: row['ino']! as int,
+            type: fileTypeOfMode(row['mode']! as int),
           ),
       ];
       return DirectoryPage(
@@ -868,7 +870,7 @@ final class FsEngine implements VirtualFileSystem {
         revision: stat.revision,
       );
     });
-  }
+  });
 
   // reads
 
@@ -876,7 +878,7 @@ final class FsEngine implements VirtualFileSystem {
   Future<Uint8List> readFile(
     String path, {
     int maxBytes = maxReadFileBytes,
-  }) async {
+  }) => Future.sync(() {
     if (maxBytes < 0) {
       throw ArgumentError.value(maxBytes, 'maxBytes', 'must not be negative');
     }
@@ -901,7 +903,7 @@ final class FsEngine implements VirtualFileSystem {
         resolveChunk: (ino, idx) => _readResolvedChunk(db, ino, idx),
       );
     });
-  }
+  });
 
   @override
   Stream<Uint8List> openRead(
@@ -929,9 +931,9 @@ final class FsEngine implements VirtualFileSystem {
       Database? aux;
       try {
         try {
-          aux = Database.open(_info.path, mode: OpenMode.readOnly);
-          aux.execute('PRAGMA busy_timeout = 5000');
-          aux.execute('BEGIN');
+          aux = Database.open(_info.path, mode: OpenMode.readOnly)
+            ..execute('PRAGMA busy_timeout = 5000')
+            ..execute('BEGIN');
         } on SqliteException catch (error) {
           throw _mapSqlite(error);
         }
@@ -1107,13 +1109,14 @@ final class FsEngine implements VirtualFileSystem {
           ctimeUs: stamp.us,
           bumpRev: false,
         );
-        ctx.adjustLogical(bytes.length);
-        ctx.event(
-          'fs.write',
-          callId: callId,
-          subject: resolved.canonicalPath,
-          ino: ino,
-        );
+        ctx
+          ..adjustLogical(bytes.length)
+          ..event(
+            'fs.write',
+            callId: callId,
+            subject: resolved.canonicalPath,
+            ino: ino,
+          );
       }
     }
   }
@@ -1166,7 +1169,8 @@ final class FsEngine implements VirtualFileSystem {
         stamp: stageStamp,
       );
       db.execute(
-        'INSERT INTO efs_stage (stage_id, root_ino, owner_id, created_us, kind) '
+        'INSERT INTO efs_stage '
+        '(stage_id, root_ino, owner_id, created_us, kind) '
         'VALUES (?, ?, ?, ?, ?)',
         [stageId, ino, _ownerId, stageStamp.us, 'file'],
       );
@@ -1711,7 +1715,7 @@ final class FsEngine implements VirtualFileSystem {
             [currentStat.ino],
           );
           for (final row in children) {
-            final childIno = row['ino'] as int;
+            final childIno = row['ino']! as int;
             final childStat = loadInodeStat(db, generation, childIno);
             stack.add((
               ResolvedEntry(
@@ -1719,8 +1723,8 @@ final class FsEngine implements VirtualFileSystem {
                 ino: childIno,
                 stat: childStat,
                 parentIno: currentStat.ino,
-                name: row['name'] as String,
-                dentryId: row['id'] as int,
+                name: row['name']! as String,
+                dentryId: row['id']! as int,
                 canonicalPath: path,
               ),
               false,
@@ -1997,7 +2001,7 @@ final class FsEngine implements VirtualFileSystem {
   }
 
   @override
-  Future<String> readLink(String path) async {
+  Future<String> readLink(String path) => Future.sync(() {
     final parsed = _parse(path);
     return _read((db) {
       final entry = _resolver(db).resolveEntry(parsed);
@@ -2017,7 +2021,7 @@ final class FsEngine implements VirtualFileSystem {
       }
       return symlinkTargetOf(db, entry.ino!);
     });
-  }
+  });
 
   @override
   Future<void> setMetadata(String path, MetadataUpdate update) async {
@@ -2248,8 +2252,7 @@ final class FsEngine implements VirtualFileSystem {
         final queue = ListQueue<({int srcDir, int dstDir, int depth})>()
           ..add((srcDir: srcStat.ino, dstDir: dstRoot, depth: 0));
         while (queue.isNotEmpty) {
-          final (srcDir: srcDir, dstDir: dstDir, depth: dirDepth) = queue
-              .removeFirst();
+          final (:srcDir, :dstDir, depth: dirDepth) = queue.removeFirst();
           if (dirDepth > maxTreeDepth) {
             throw const EfsException(
               EfsErrorCode.quotaExceeded,
@@ -2268,8 +2271,8 @@ final class FsEngine implements VirtualFileSystem {
                 'recursive copy exceeds the atomic node limit',
               );
             }
-            final childIno = row['ino'] as int;
-            final childName = row['name'] as String;
+            final childIno = row['ino']! as int;
+            final childName = row['name']! as String;
             final childStat = loadInodeStat(db, generation, childIno);
             if (hardlinks.containsKey(childIno)) {
               final existing = hardlinks[childIno]!;
@@ -2511,7 +2514,7 @@ final class FsEngine implements VirtualFileSystem {
 /// operations through a future chain, and unpins (reaping a zero-link
 /// inode) on close.
 final class _FileHandleImpl implements FileHandle {
-  _FileHandleImpl(this._engine, this._ino, this._generation, this._append);
+  new(this._engine, this._ino, this._generation, this._append);
 
   final FsEngine _engine;
   final int _ino;
@@ -2664,7 +2667,8 @@ final class _FileHandleImpl implements FileHandle {
 /// guard per workspace grant. Reads require `Capability.read`, mutations
 /// require `Capability.mutate`; handles are re-checked per operation.
 final class CapabilityFileSystem implements VirtualFileSystem {
-  CapabilityFileSystem(this._inner, this._require);
+  /// Creates a capability-checked view over [_inner].
+  new(this._inner, this._require);
 
   final FsEngine _inner;
   final void Function(Capability capability) _require;
@@ -2832,7 +2836,8 @@ final class CapabilityFileSystem implements VirtualFileSystem {
 /// Capability-checking [FileHandle] wrapper; `close` is always allowed
 /// so a read-only grant can still release a pin it acquired.
 final class CapabilityFileHandle implements FileHandle {
-  CapabilityFileHandle(this._inner, this._require);
+  /// Creates a capability-checked view over [_inner].
+  new(this._inner, this._require);
 
   final FileHandle _inner;
   final void Function(Capability capability) _require;

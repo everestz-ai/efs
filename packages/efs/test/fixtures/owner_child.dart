@@ -34,17 +34,14 @@ Future<void> main(List<String> args) async {
       break;
     case 'stage':
       await ws.fs.writeFile('/keep', Uint8List.fromList([65]));
-      // ignore: close_sinks -- intentionally left open; the process is killed
       final controller = StreamController<Uint8List>();
       unawaited(ws.fs.replaceFileStream('/staged.txt', controller.stream));
       controller.add(Uint8List.fromList([66, 67, 68]));
       // Let the stage insert + first window commit before signalling.
       await Future<void>.delayed(const Duration(seconds: 1));
-      break;
     case 'run':
       final runId = await ws.audit.beginRun(agentId: 'child', sessionId: 's1');
       await ws.audit.beginCall(runId, name: 'child.call');
-      break;
     default:
       throw ArgumentError('unknown mode: $mode');
   }

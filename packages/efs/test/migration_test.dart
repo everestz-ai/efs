@@ -35,15 +35,15 @@ void main() {
     await ws.fs.writeFile('/keep.txt', utf8.encode('survivor'));
     await efs.close();
 
-    final raw = sqlite3.open(dbPath);
-    raw.execute('DROP TABLE efs_content_ref');
-    raw.execute('DROP TABLE efs_branch');
-    raw.execute('DELETE FROM efs_migration WHERE version = 2');
-    raw.execute(
-      "INSERT INTO efs_migration(version, applied_us, migration_hash) "
-      "VALUES (1, 1700000000000000, 'v1fixture')",
-    );
-    raw.close();
+    sqlite3.open(dbPath)
+      ..execute('DROP TABLE efs_content_ref')
+      ..execute('DROP TABLE efs_branch')
+      ..execute('DELETE FROM efs_migration WHERE version = 2')
+      ..execute(
+        'INSERT INTO efs_migration(version, applied_us, migration_hash) '
+        "VALUES (1, 1700000000000000, 'v1fixture')",
+      )
+      ..close();
   }
 
   test('read-only v1 open refuses with a migration hint', () async {

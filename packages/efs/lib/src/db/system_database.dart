@@ -5,20 +5,35 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/third_party/sqlite3.g.dart' as native;
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
-import '../errors.dart';
-import '../third_party/sqlite3.g.dart' as native;
+/// How a [Database] is opened.
+enum OpenMode {
+  /// Open an existing database read-only.
+  readOnly,
 
-enum OpenMode { readOnly, readWrite, readWriteCreate }
+  /// Open an existing database read-write.
+  readWrite,
 
+  /// Open read-write, creating the file when absent.
+  readWriteCreate,
+}
+
+/// One SQLite row keyed by column name.
 typedef Row = Map<String, Object?>;
 
+/// A SQLite failure surfaced without SQL text or host paths.
 final class SqliteException implements Exception {
-  const SqliteException(this.extendedResultCode);
+  /// Creates an exception from SQLite [extendedResultCode].
+  const new(this.extendedResultCode);
 
+  /// SQLite result code including extended bits.
   final int extendedResultCode;
+
+  /// Primary SQLite result code (low 8 bits).
   int get resultCode => extendedResultCode & 0xff;
 
   @override
@@ -28,22 +43,32 @@ final class SqliteException implements Exception {
 
 /// Inspect the runtime library independently of its qualification status.
 final class SystemSqlite {
-  SystemSqlite._(this._bindings);
+  new _(this._bindings);
 
+  /// The runtime SQLite bindings loaded from the platform install.
   static final SystemSqlite loaded = SystemSqlite._load();
+
+  /// Minimum supported SQLite version, including the WAL-reset fix.
   static const minimumVersion = 3053000;
 
   final native.SqliteBindings _bindings;
+
+  /// Runtime SQLite version number.
   late final int versionNumber = _bindings.sqlite3_libversion_number();
+
+  /// Runtime SQLite version string.
   late final String version = _bindings
       .sqlite3_libversion()
       .cast<Utf8>()
       .toDartString();
+
+  /// Runtime SQLite source identifier.
   late final String sourceId = _bindings
       .sqlite3_sourceid()
       .cast<Utf8>()
       .toDartString();
 
+  /// Compile options of the loaded SQLite library.
   Iterable<String> get compileOptions sync* {
     for (var i = 0; ; i++) {
       final option = _bindings.sqlite3_compileoption_get(i);
@@ -52,6 +77,7 @@ final class SystemSqlite {
     }
   }
 
+  /// Throws [EfsException] when the loaded SQLite is too old for EFS.
   void requireSupported() {
     if (versionNumber < minimumVersion) {
       throw EfsException(
@@ -91,8 +117,11 @@ final class SystemSqlite {
         );
         if (sqlite.versionNumber >= minimumVersion) return sqlite;
         previous ??= sqlite;
+        // `DynamicLibrary.open` and binding lookup throw ArgumentError
+        // when a library or entry point is missing; probe the next path.
+        // ignore: avoid_catching_errors
       } on ArgumentError {
-        // Library or entry point missing; try the next install location.
+        // Try the next install location.
       }
     }
     if (previous != null) return previous; // The probe can still report it.
@@ -106,19 +135,19 @@ final class SystemSqlite {
 
 /// A synchronous SQLite connection. Use and close it on its owning isolate.
 final class Database {
-  Database._(this._api, this._handle);
+  new _(this._api, this._handle);
 
   static const _maxCachedStatements = 256;
   final native.SqliteBindings _api;
   Pointer<native.sqlite3> _handle;
   final _statements = <String, Pointer<native.sqlite3_stmt>>{};
 
+  /// Opens a database file (or `:memory:` when [path] is `:memory:`).
   static Database open(
     String path, {
     OpenMode mode = OpenMode.readWriteCreate,
   }) {
-    final sqlite = SystemSqlite.loaded;
-    sqlite.requireSupported();
+    final sqlite = SystemSqlite.loaded..requireSupported();
     final api = sqlite._bindings;
     if (path.contains('\u0000')) {
       throw ArgumentError('Database path cannot contain a NUL');
@@ -164,6 +193,7 @@ final class Database {
     });
   }
 
+  /// Opens an in-memory database.
   static Database openInMemory() => open(':memory:');
 
   Pointer<native.sqlite3> get _openHandle {
@@ -171,13 +201,20 @@ final class Database {
     return _handle;
   }
 
+  /// Whether the connection is currently in autocommit mode.
   bool get autocommit => _api.sqlite3_get_autocommit(_openHandle) != 0;
+
+  /// Rows changed by the most recent statement.
   int get updatedRows => _api.sqlite3_changes(_openHandle);
+
+  /// Row id assigned by the most recent successful insert.
   int get lastInsertRowId => _api.sqlite3_last_insert_rowid(_openHandle);
 
+  /// Executes [sql] with bound [params], discarding returned rows.
   void execute(String sql, [List<Object?> params = const []]) =>
       _run(sql, params, collect: false);
 
+  /// Runs [sql] with bound [params] and returns all result rows.
   List<Row> select(String sql, [List<Object?> params = const []]) =>
       _run(sql, params, collect: true);
 
@@ -357,11 +394,10 @@ final class Database {
     });
   }
 
+  /// Closes the connection and releases cached statements. Idempotent.
   void close() {
     if (_handle == nullptr) return;
-    for (final statement in _statements.values) {
-      _api.sqlite3_finalize(statement);
-    }
+    _statements.values.forEach(_api.sqlite3_finalize);
     _statements.clear();
     _check(_api.sqlite3_close_v2(_handle));
     _handle = nullptr;

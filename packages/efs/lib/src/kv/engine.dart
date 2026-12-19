@@ -23,14 +23,14 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../db/database.dart';
-import '../db/system_database.dart';
-import '../db/txn.dart';
-import '../errors.dart';
-import '../events.dart';
-import '../workspace/watch.dart';
-import '../workspace/workspace.dart' show Capability;
-import 'kv.dart';
+import 'package:efs/src/db/database.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/db/txn.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/events.dart';
+import 'package:efs/src/kv/kv.dart';
+import 'package:efs/src/workspace/watch.dart';
+import 'package:efs/src/workspace/workspace.dart' show Capability;
 
 /// Validates a KV [key]: non-empty, no NUL, within [maxKvKeyBytes].
 void validateKvKey(String key) {
@@ -137,7 +137,7 @@ void _validateJsonValue(Object? value, int depth) {
 
 /// A value after wire encoding: JSON text, or raw binary bytes.
 final class EncodedKvValue {
-  EncodedKvValue._(this.encoding, this.jsonText, this.bytes);
+  new _(this.encoding, this.jsonText, this.bytes);
 
   /// `json` or `binary` (`efs_kv_extra.encoding`).
   final String encoding;
@@ -173,7 +173,7 @@ EncodedKvValue encodeKvValue(String namespace, Object? value) {
       );
     }
     if (value.length > maxKvValueBytes) {
-      throw EfsException(
+      throw const EfsException(
         EfsErrorCode.quotaExceeded,
         'KV value exceeds $maxKvValueBytes bytes',
       );
@@ -184,6 +184,9 @@ EncodedKvValue encodeKvValue(String namespace, Object? value) {
   final String text;
   try {
     text = jsonEncode(value);
+    // `jsonEncode` documents this error for non-JSON values; convert it
+    // to the caller-facing argument error.
+    // ignore: avoid_catching_errors
   } on JsonUnsupportedObjectError {
     throw ArgumentError.value(value, 'value', 'value is not JSON-encodable');
   }
@@ -203,7 +206,8 @@ typedef KvLookup = ({KvEntry entry, bool expired});
 
 /// The KV/batch storage engine over one [ManagedDatabase].
 final class KvEngine {
-  KvEngine(this._database) : hub = WatchHub();
+  /// Creates a KV engine over one managed connection.
+  new(this._database) : hub = WatchHub();
 
   final ManagedDatabase _database;
 
@@ -287,7 +291,7 @@ final class KvEngine {
       entry: KvEntry(
         key: key,
         value: _decodeExtraValue(row, key),
-        version: KvVersion(epoch: epoch, revision: row['rev'] as int),
+        version: KvVersion(epoch: epoch, revision: row['rev']! as int),
         expiresAt: expiresUs == null ? null : dateTimeFromUs(expiresUs),
       ),
       expired: expiresUs != null && expiresUs <= nowUs,
@@ -389,15 +393,15 @@ final class KvEngine {
         entries = [
           for (final row in rows)
             KvEntry(
-              key: row['key'] as String,
-              value: _decodeJsonText(row['value'], row['key'] as String),
+              key: row['key']! as String,
+              value: _decodeJsonText(row['value'], row['key']! as String),
               version: KvVersion(
                 epoch: epoch,
                 revision: (row['rev'] as int?) ?? 0,
               ),
               expiresAt: row['expires_us'] == null
                   ? null
-                  : dateTimeFromUs(row['expires_us'] as int),
+                  : dateTimeFromUs(row['expires_us']! as int),
             ),
         ];
       } else {
@@ -422,12 +426,12 @@ final class KvEngine {
         entries = [
           for (final row in rows)
             KvEntry(
-              key: row['key'] as String,
-              value: _decodeExtraValue(row, row['key'] as String),
-              version: KvVersion(epoch: epoch, revision: row['rev'] as int),
+              key: row['key']! as String,
+              value: _decodeExtraValue(row, row['key']! as String),
+              version: KvVersion(epoch: epoch, revision: row['rev']! as int),
               expiresAt: row['expires_us'] == null
                   ? null
-                  : dateTimeFromUs(row['expires_us'] as int),
+                  : dateTimeFromUs(row['expires_us']! as int),
             ),
         ];
       }
@@ -462,7 +466,8 @@ final class KvEngine {
     final nowSec = txn.timeUs ~/ 1000000;
     if (namespace == defaultKvNamespace) {
       txn.db.execute(
-        'INSERT INTO kv_store(key, value, created_at, updated_at) VALUES (?, ?, ?, ?) '
+        'INSERT INTO kv_store(key, value, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?) '
         'ON CONFLICT(key) DO UPDATE SET '
         'value = excluded.value, updated_at = excluded.updated_at',
         [key, encoded.jsonText, nowSec, nowSec],
@@ -475,8 +480,9 @@ final class KvEngine {
       );
     } else {
       txn.db.execute(
-        'INSERT INTO efs_kv_extra'
-        '(namespace, key, encoding, value, rev, created_us, updated_us, expires_us) '
+        'INSERT INTO efs_kv_extra '
+        '(namespace, key, encoding, value, rev, created_us, updated_us, '
+        'expires_us) '
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
         'ON CONFLICT(namespace, key) DO UPDATE SET '
         'encoding = excluded.encoding, value = excluded.value, '
@@ -662,17 +668,18 @@ final class KvEngine {
             'ORDER BY k.key COLLATE BINARY LIMIT ?',
             [txn.timeUs, limit],
           ))
-            row['key'] as String,
+            row['key']! as String,
         ];
       } else {
         keys = [
           for (final row in txn.db.select(
             'SELECT key FROM efs_kv_extra '
-            'WHERE namespace = ? AND expires_us IS NOT NULL AND expires_us <= ? '
+            'WHERE namespace = ? AND expires_us IS NOT NULL '
+            'AND expires_us <= ? '
             'ORDER BY key COLLATE BINARY LIMIT ?',
             [namespace, txn.timeUs, limit],
           ))
-            row['key'] as String,
+            row['key']! as String,
         ];
       }
       if (keys.isEmpty) return 0;
@@ -723,9 +730,9 @@ String decodeKvCursor(String cursor) {
 /// [KvNamespace] implementation bound to a [KvEngine], a watch
 /// [EventFeed], and the owning workspace's capability check.
 final class KvNamespaceImpl implements KvNamespace {
-  /// Creates a namespace view. [requireCapability] throws
+  /// Creates a namespace view. [_requireCapability] throws
   /// `permissionDenied` when the bound grant lacks a capability.
-  KvNamespaceImpl(
+  new(
     this._engine,
     this._feed,
     this._name,

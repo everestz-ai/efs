@@ -134,14 +134,15 @@ void main() {
   );
 
   test('portable-only database is refused pending validated import', () async {
-    final raw = sqlite3.open(dbPath);
-    raw.execute(
-      'CREATE TABLE fs_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
-    );
-    raw.execute(
-      "INSERT INTO fs_config VALUES ('schema_version', '0.4'), ('chunk_size', '4096')",
-    );
-    raw.close();
+    sqlite3.open(dbPath)
+      ..execute(
+        'CREATE TABLE fs_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+      )
+      ..execute(
+        "INSERT INTO fs_config VALUES ('schema_version', '0.4'), "
+        "('chunk_size', '4096')",
+      )
+      ..close();
 
     await expectLater(
       Efs.open(dbPath),

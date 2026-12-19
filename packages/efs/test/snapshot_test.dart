@@ -93,8 +93,7 @@ void main() {
       );
       expect((await viewWs.kv.get('k'))!.value, 'v1');
       final names = [
-        for (final entry in (await viewWs.audit.timeline(limit: 100)).entries)
-          entry.name,
+        for (final entry in (await viewWs.audit.timeline()).entries) entry.name,
       ];
       expect(names, contains('call.one'));
       expect(names, isNot(contains('call.two')));
@@ -211,7 +210,7 @@ void main() {
     expect(await restoredWs.fs.exists('/b.txt'), isFalse);
     expect((await restoredWs.kv.get('k'))!.value, 'v1');
     final names = [
-      for (final entry in (await restoredWs.audit.timeline(limit: 100)).entries)
+      for (final entry in (await restoredWs.audit.timeline()).entries)
         entry.name,
     ];
     expect(names, containsAll(['call.one', 'call.two']));
@@ -308,9 +307,9 @@ void main() {
     await seedV1(ws);
     await ws.snapshots.createToFile(snapPath);
 
-    final raw = sqlite3.open(snapPath);
-    raw.execute('DELETE FROM fs_data WHERE chunk_index = 0');
-    raw.close();
+    sqlite3.open(snapPath)
+      ..execute('DELETE FROM fs_data WHERE chunk_index = 0')
+      ..close();
 
     await expectLater(
       ws.snapshots.restoreToFile(snapPath, restoredPath),

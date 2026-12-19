@@ -24,13 +24,13 @@
 /// while preserving current audit history in the same workspace.
 library;
 
-import '../fs/types.dart';
-import '../workspace/workspace.dart';
+import 'package:efs/src/fs/types.dart';
+import 'package:efs/src/workspace/workspace.dart';
 
 /// Metadata recorded for one sealed snapshot artifact.
 final class SnapshotInfo {
   /// Creates snapshot metadata.
-  const SnapshotInfo({
+  const new({
     required this.id,
     required this.name,
     required this.sourceEpoch,
@@ -68,13 +68,14 @@ final class SnapshotInfo {
 
   @override
   String toString() =>
-      'SnapshotInfo($name, rev: $sourceRevision, audit: $auditSeq, $byteSize bytes)';
+      'SnapshotInfo($name, rev: $sourceRevision, audit: $auditSeq, '
+      '$byteSize bytes)';
 }
 
 /// Metadata for one sealed bare-mode snapshot artifact file.
 final class SnapshotArtifact {
   /// Creates artifact metadata.
-  const SnapshotArtifact({
+  const new({
     required this.path,
     required this.sourceEpoch,
     required this.sourceRevision,
@@ -115,7 +116,8 @@ final class SnapshotArtifact {
 
 /// One endpoint of a [WorkspaceDiff].
 final class DiffEndpoint {
-  const DiffEndpoint({
+  /// Creates one diff endpoint description.
+  const new({
     required this.kind,
     required this.reference,
     required this.epoch,
@@ -136,7 +138,16 @@ final class DiffEndpoint {
 }
 
 /// How one path changed between diff endpoints.
-enum DiffChange { added, removed, modified }
+enum DiffChange {
+  /// Path exists only at the destination endpoint.
+  added,
+
+  /// Path existed only at the source endpoint.
+  removed,
+
+  /// Path exists at both endpoints with different content or metadata.
+  modified,
+}
 
 /// One changed path (or KV key, as `kv:<key>`) in a [WorkspaceDiff].
 ///
@@ -144,7 +155,8 @@ enum DiffChange { added, removed, modified }
 /// surfaces as one removal plus one addition unless retained event
 /// history proves the move, which diff does not consult.
 final class DiffEntry {
-  const DiffEntry({
+  /// Creates one changed-path record.
+  const new({
     required this.path,
     required this.change,
     required this.contentChanged,
@@ -184,7 +196,7 @@ final class DiffEntry {
 /// workspace state. Both endpoints are identified.
 final class WorkspaceDiff {
   /// Creates a diff (copied unmodifiable).
-  WorkspaceDiff({
+  new({
     required this.from,
     required this.to,
     required List<DiffEntry> entries,
@@ -206,7 +218,8 @@ final class WorkspaceDiff {
 /// unpublished candidate files, and finalized `deleting` snapshots
 /// are. Generations that pin a snapshot keep it alive.
 final class GcReport {
-  const GcReport({
+  /// Creates a snapshot garbage-collection report.
+  const new({
     required this.dryRun,
     required this.generationsRetired,
     required this.snapshotFilesDeleted,
@@ -249,7 +262,7 @@ enum ExportProfile {
 /// Result of a successful portable export.
 final class ExportReport {
   /// Creates an export report (copied unmodifiable).
-  ExportReport({
+  new({
     required this.path,
     required this.profile,
     required this.digest,
@@ -276,7 +289,8 @@ final class ExportReport {
 
 /// Result of a validated portable import.
 final class ImportReport {
-  const ImportReport({
+  /// Creates a validated-import report.
+  const new({
     required this.sourcePath,
     required this.destinationPath,
     required this.sourceChunkSize,

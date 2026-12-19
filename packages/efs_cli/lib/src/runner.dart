@@ -10,15 +10,15 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:efs/efs.dart';
 
-import 'commands.dart';
-import 'exit_codes.dart';
-import 'output.dart';
-import 'version.dart';
+import 'package:efs_cli/src/commands.dart';
+import 'package:efs_cli/src/exit_codes.dart';
+import 'package:efs_cli/src/output.dart';
+import 'package:efs_cli/src/version.dart';
 
 /// The `efs` command runner.
 final class EfsCommandRunner extends CommandRunner<int> {
   /// Creates the runner writing to [output].
-  EfsCommandRunner(this.output)
+  new(this.output)
     : super(
         'efs',
         'Efs — embeddable filesystem + agent state in one SQLite file.\n'
@@ -72,9 +72,7 @@ final class EfsCommandRunner extends CommandRunner<int> {
     addCommand(ExportCommand(output));
     addCommand(ImportCommand(output));
     addCommand(GcCommand(output));
-    for (final command in plannedCommands(output)) {
-      addCommand(command);
-    }
+    plannedCommands(output).forEach(addCommand);
   }
 
   /// Shared output sink.
@@ -93,12 +91,10 @@ final class EfsCommandRunner extends CommandRunner<int> {
         return exitOk;
       }
       output.diagnostic('efs: missing command');
-      for (final line in usage.split('\n')) {
-        output.diagnostic(line);
-      }
+      usage.split('\n').forEach(output.diagnostic);
       return exitUsage;
     }
-    return super.runCommand(topLevelResults);
+    return await super.runCommand(topLevelResults);
   }
 }
 
@@ -119,9 +115,7 @@ Future<int> runEfsCli(List<String> args, {CliOutput? output}) async {
     if (args.contains('--json')) out.json = true;
     out.error(code: 'usage', message: error.message);
     if (!out.json && error.usage.isNotEmpty) {
-      for (final line in error.usage.split('\n')) {
-        out.diagnostic(line);
-      }
+      error.usage.split('\n').forEach(out.diagnostic);
     }
     return exitUsage;
   } on EfsException catch (error) {

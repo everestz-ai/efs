@@ -21,16 +21,22 @@ library;
 import 'dart:collection';
 import 'dart:convert';
 
-import '../db/schema.dart';
-import '../db/system_database.dart';
-import '../errors.dart';
-import 'path.dart';
-import 'types.dart';
+import 'package:efs/src/db/schema.dart';
+import 'package:efs/src/db/system_database.dart';
+import 'package:efs/src/errors.dart';
+import 'package:efs/src/fs/path.dart';
+import 'package:efs/src/fs/types.dart';
 
 /// POSIX type bits stored in `fs_inode.mode`.
 const int fileTypeRegular = 0x8000; // 0100000
+
+/// POSIX type bits for a directory inode.
 const int fileTypeDirectory = 0x4000; // 0040000
+
+/// POSIX type bits for a symbolic-link inode.
 const int fileTypeSymlink = 0xA000; // 0120000
+
+/// Mask selecting the file-type bits from `fs_inode.mode`.
 const int fileTypeMask = 0xF000;
 
 /// Permission bits honored from caller-supplied modes (incl. setuid/sticky
@@ -108,7 +114,7 @@ FileStat loadInodeStat(Database db, String generation, int ino) {
       _intOf(row['ctime'], 'ctime'),
       _intOf(row['ctime_nsec'], 'ctime_nsec'),
     ),
-    revision: row['rev'] is int ? row['rev'] as int : 0,
+    revision: row['rev'] is int ? row['rev']! as int : 0,
   );
 }
 
@@ -216,14 +222,15 @@ void validateSymlinkTarget(String target) {
 
 /// Outcome of a resolution walk.
 final class ResolvedEntry {
-  const ResolvedEntry({
+  /// Creates the outcome of a resolution walk.
+  const new({
     required this.found,
+    required this.parentIno,
+    required this.canonicalPath,
     this.ino,
     this.stat,
-    required this.parentIno,
     this.name,
     this.dentryId,
-    required this.canonicalPath,
   });
 
   /// Whether the addressed entry exists.
@@ -276,7 +283,8 @@ parseSymlinkTarget(String target) {
 /// Resolver bound to one connection (and the generation epoch read for
 /// stat snapshots). All queries are static SQL with bound parameters.
 final class FsResolver {
-  FsResolver(this._db, {required this.generation});
+  /// Creates a resolver over one managed connection.
+  new(this._db, {required this.generation});
 
   final Database _db;
 
@@ -460,7 +468,7 @@ final class FsResolver {
     // Walk exhausted: the result is the current directory (root, or via
     // trailing `.`/`..`/symlink-to-directory expansion).
     final stat = _stat(current);
-    final String? name = nameStack.isEmpty ? null : nameStack.last;
+    final name = nameStack.isEmpty ? null : nameStack.last;
     final parent = dirStack.length >= 2
         ? dirStack[dirStack.length - 2]
         : rootIno;
