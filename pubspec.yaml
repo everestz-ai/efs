@@ -22,4 +22,4 @@ melos:
       environment:
         sdk: ^3.14.0
 dependencies:
-  efs: ^0.1.2
+  efs: ^0.1.21
