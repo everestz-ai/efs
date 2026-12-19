@@ -1,7 +1,7 @@
 name: Release
 
 # Cut a release by pushing the stable tag matching the pubspec version:
-#   git tag v0.1.0
+#   git tag v0.1.2
 # Builds the standalone efs executable per OS/arch, smoke-tests it via
 # tool/verify_executable.dart, and publishes it (plus a per-asset
 # .sha256 file) as GitHub Release assets consumed by install.ps1 /
@@ -65,13 +65,24 @@ jobs:
         run: brew install sqlite
       - name: Resolve workspace
         run: dart pub get
-      - name: Assert tag matches pubspec version
+      - name: Analyze workspace
+        run: dart analyze
+      - name: Assert tag matches lockstep package versions
         shell: bash
         run: |
           tag_version="${GITHUB_REF_NAME#v}"
-          pubspec_version="$(grep -E '^version:' packages/efs_cli/pubspec.yaml | awk '{print $2}')"
-          echo "tag=$tag_version pubspec=$pubspec_version"
-          test "$tag_version" = "$pubspec_version"
+          root_version="$(grep -E '^version:' pubspec.yaml | awk '{print $2}')"
+          efs_version="$(grep -E '^version:' packages/efs/pubspec.yaml | awk '{print $2}')"
+          cli_version="$(grep -E '^version:' packages/efs_cli/pubspec.yaml | awk '{print $2}')"
+          cli_const="$(sed -n "s/.*efsVersion = '\([^']*\)'.*/\1/p" packages/efs_cli/lib/src/version.dart)"
+          echo "tag=$tag_version root=$root_version efs=$efs_version cli=$cli_version cli_const=$cli_const"
+          test "$tag_version" = "$root_version"
+          test "$tag_version" = "$efs_version"
+          test "$tag_version" = "$cli_version"
+          test "$tag_version" = "$cli_const"
+          grep -q "^## \[$tag_version\]" CHANGELOG.md
+          grep -q "^## $tag_version" packages/efs/CHANGELOG.md
+          grep -q "^## $tag_version" packages/efs_cli/CHANGELOG.md
       - name: Analyze and test packages/efs
         working-directory: packages/efs
         run: |
@@ -82,6 +93,12 @@ jobs:
         run: |
           dart analyze
           dart test
+      - name: Run examples
+        run: |
+          dart run example/main.dart
+          dart run example/bare_fs_kv_audit.dart
+          dart run example/managed_snapshots_cow.dart
+          dart run example/export_import.dart
       - name: Standalone executable smoke test
         working-directory: packages/efs_cli
         run: dart run tool/verify_executable.dart

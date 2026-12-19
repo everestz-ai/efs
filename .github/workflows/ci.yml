@@ -4,9 +4,21 @@ on:
   push:
     branches: [master]
     paths:
+      - '.github/workflows/**'
+      - 'analysis_options.yaml'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'lib/**'
+      - 'example/**'
       - 'packages/**'
   pull_request:
     paths:
+      - '.github/workflows/**'
+      - 'analysis_options.yaml'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'lib/**'
+      - 'example/**'
       - 'packages/**'
 
 permissions:
@@ -63,6 +75,8 @@ jobs:
         run: brew install sqlite
       - name: Resolve workspace
         run: dart pub get
+      - name: Analyze workspace
+        run: dart analyze
       - name: Analyze packages/efs
         working-directory: packages/efs
         run: dart analyze
@@ -75,6 +89,12 @@ jobs:
       - name: Test packages/efs_cli
         working-directory: packages/efs_cli
         run: dart test
+      - name: Run examples
+        run: |
+          dart run example/main.dart
+          dart run example/bare_fs_kv_audit.dart
+          dart run example/managed_snapshots_cow.dart
+          dart run example/export_import.dart
       - name: Standalone executable smoke test
         working-directory: packages/efs_cli
         run: dart run tool/verify_executable.dart
