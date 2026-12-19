@@ -100,7 +100,7 @@ Future<void> main() async {
 }
 ```
 
-See `example/quickstart.dart` in the package for a runnable version.
+See `example/main.dart` in the package for a runnable version.
 
 ### Atomic FS + KV + audit batches
 

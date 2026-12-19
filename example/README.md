@@ -11,8 +11,8 @@ non-zero if any check fails. Run from the repository root:
 | [`export_import.dart`](export_import.dart) | Portable interchange: spec-0.4 export loss gating + loss inventory, `upstream-sdk-0.4` profile gating, validated import reconstruction with disposition report | `dart run example/export_import.dart` |
 
 The minimal getting-started snippet lives with the core package
-(pub convention): [`packages/efs/example/quickstart.dart`](../packages/efs/example/quickstart.dart)
-— `cd packages/efs && dart run example/quickstart.dart`.
+(pub convention): [`packages/efs/example/main.dart`](../packages/efs/example/main.dart)
+- `cd packages/efs && dart run example/main.dart`.
 
 For the CLI surface (`init`/`ls`/`kv`/`snapshot`/`fork`/`diff`/`gc`/
 `export`/`import`/…), see the root README quickstart and

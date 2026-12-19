@@ -8,7 +8,7 @@
 ///
 /// Run from `packages/efs`:
 ///
-/// dart run example/quickstart.dart
+/// dart run example/main.dart
 library;
 
 import 'dart:convert';

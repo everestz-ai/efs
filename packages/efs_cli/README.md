@@ -56,7 +56,7 @@ The repository's
 directory contains runnable, self-checking programs for bare
 FS + KV + audit batches, managed snapshots and copy-on-write forks,
 and portable export/import. The minimal SDK quickstart lives in
-[`packages/efs/example/quickstart.dart`](https://github.com/everestz-ai/efs/blob/master/packages/efs/example/quickstart.dart).
+[`packages/efs/example/main.dart`](https://github.com/everestz-ai/efs/blob/master/packages/efs/example/main.dart).
 
 ## License
 
