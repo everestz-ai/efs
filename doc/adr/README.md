@@ -1,9 +1,10 @@
 # Architecture Decision Records
 
 Decisions that diverge from, extend, or instantiate the contracts in
-[`SPEC.md`](../../SPEC.md) and [`ARCHITECTURE.md`](../../ARCHITECTURE.md)
-are recorded here in the same change (AGENTS.md §3). Numbering in this
-directory is canonical and sequential; new ADRs append, never reuse.
+[`ARCHITECTURE.md`](../../ARCHITECTURE.md) and
+[`AGENTS.md`](../../AGENTS.md) are recorded here in the same change
+(AGENTS.md §3). Numbering in this directory is canonical and
+sequential; new ADRs append, never reuse.
 
 | ADR | Title | Status |
 |---|---|---|

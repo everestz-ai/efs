@@ -14,6 +14,6 @@ analyzer:
     - macos/**
     - linux/**
     - integration/**
-    - benchmarks/**
-    - docs/**
+    - benchmark/**
+    - doc/**
   

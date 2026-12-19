@@ -2,8 +2,9 @@
 
 Byte-level format documentation. Exact DDL is normative in
 `packages/efs/lib/src/db/schema.dart`; profile contracts are in
-[`SPEC.md`](../../SPEC.md). This page summarizes layout and rules so
-the formats can be read without the implementation.
+[`AGENTS.md`](../../AGENTS.md) §5 and
+[`ARCHITECTURE.md`](../../ARCHITECTURE.md). This page summarizes layout
+and rules so the formats can be read without the implementation.
 
 ## `spec-0.4` portable profile
 
@@ -21,8 +22,9 @@ explicit lossy opt-in, with an omission inventory either way.
 
 ## Managed profile (`efs_*`, schema v2)
 
-Managed databases add the `efs_*` tables listed in `SPEC.md` to the
-portable profile. Version truth is the `efs_migration` table
+Managed databases add the `efs_*` tables described in
+[`AGENTS.md`](../../AGENTS.md) §2 and §5 to the portable profile.
+Version truth is the `efs_migration` table
 (version + SHA-256 of the DDL that produced it), **not**
 `PRAGMA user_version`:
 

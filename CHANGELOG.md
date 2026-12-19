@@ -6,6 +6,19 @@ may break APIs; portable-format changes always ship migrations + fixtures).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+### Changed
+
+- Dart 3.14 modernization: strict `very_good_analysis` lint policy,
+  formatted sources, public API documentation, and `@immutable`
+  value-type annotations via `meta`. No filesystem, storage-format,
+  or CLI behavior changes.
+- Repository layout and documentation cleanup: `docs/` → `doc/`,
+  `benchmarks/` → `benchmark/`, runnable examples consolidated under
+  `example/`, and a doc-only workspace library so dartdoc/pana can
+  document the workspace package.
+
 ## [0.1.1] - 2026-12-15
 
 ### Changed
@@ -22,14 +35,14 @@ may break APIs; portable-format changes always ship migrations + fixtures).
   macOS/Linux) over GitHub Release assets: per-user install with SHA-256
   verification, PATH setup, and a smoke test. GitHub Actions CI and
   tag-driven release workflows build and publish the standalone
-  executables. See [ADR-0006](docs/adr/0006-one-line-installer-releases.md).
+  executables. See [ADR-0006](doc/adr/0006-one-line-installer-releases.md).
 
 ### Changed
 
 - The desktop CLI can be built as a single executable with `dart compile exe`.
   Efs loads SQLite 3.53.0+ from the host through generated direct FFI
   bindings. Existing workspace and portable database formats are unchanged.
-  See [ADR-0005](docs/adr/0005-system-sqlite-ffi.md).
+  See [ADR-0005](doc/adr/0005-system-sqlite-ffi.md).
 
 ### Added (Phase 9: COW branching)
 
@@ -120,10 +133,9 @@ may break APIs; portable-format changes always ship migrations + fixtures).
   (exit 78 naming their phase). `--workspace` XOR `--db` enforced.
 - `tool/sqlite_probe.dart` (loaded SQLite qualification: observed
   SQLite 3.54.1 via `sqlite3` 3.9.3; WAL + backup verified).
-- Docs: `SPEC.md`, `ARCHITECTURE.md`, ADR-0001, phase-gated
-  `benchmarks/` + `integration_tests/` + `docs/{protocol,formats,security}`
-  placeholders, desktop-only CI workflow (Linux/macOS/Windows ×
-  Dart 3.14/stable).
+- Docs: `ARCHITECTURE.md`, ADR-0001, `benchmark/`, `integration/`,
+  and `doc/{adr,protocol,formats,security}` placeholders, desktop-only
+  CI workflow (Linux/macOS/Windows × Dart 3.14/stable).
 
 ### Removed
 

@@ -10,9 +10,8 @@ cloud-agnostic; usable offline.
 Efs keeps the upstream filesystem table shapes as its portable
 interchange format and adds stronger runtime contracts via
 `efs_*` extension tables. It is not a clone.
-See [`SPEC.md`](SPEC.md) (normative contract),
-[`ARCHITECTURE.md`](ARCHITECTURE.md) (design),
-[`docs/adr/`](docs/adr/README.md) (decisions), and
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) (design),
+[`doc/adr/`](doc/adr/README.md) (decisions), and
 [`roadmap.md`](roadmap.md) (future work).
 
 **Platforms:** desktop Tier 1 — Linux x64/arm64, macOS arm64/x64,
@@ -80,8 +79,8 @@ curl -fsSL https://raw.githubusercontent.com/everestz-ai/efs/master/install.sh |
 ```
 
 Pin a specific version by using the tag URL (Windows:
-`https://raw.githubusercontent.com/everestz-ai/efs/v0.1.0/install.ps1`),
-or set `EFS_VERSION=v0.1.0` before running the unix installer. Re-running
+`https://raw.githubusercontent.com/everestz-ai/efs/v0.1.2/install.ps1`),
+or set `EFS_VERSION=v0.1.2` before running the unix installer. Re-running
 an installer upgrades in place. Database commands load SQLite 3.53.0+ from
 the host library (see below); the installers smoke-test this for you.
 
@@ -93,7 +92,7 @@ Uninstall: delete `%LOCALAPPDATA%\Programs\Efs` (Windows) or
 `~/.local/bin/efs` (unix) and remove that folder's PATH entry (the
 `# efs installer` block in your shell rc file on unix).
 
-See [ADR-0006](docs/adr/0006-one-line-installer-releases.md) for the
+See [ADR-0006](doc/adr/0006-one-line-installer-releases.md) for the
 distribution design. To build from source instead, continue below.
 
 ## Build the desktop CLI
@@ -105,7 +104,7 @@ SQLite **3.53.0 or newer** from the host: Windows uses System32's
 `winsqlite3.dll`, Linux uses the system loader's `libsqlite3.so.0`, and
 macOS tries the OS library and then SQLite installed by Homebrew at its
 standard prefix. Update the host library if Efs reports an older build.
-See [ADR-0005](docs/adr/0005-system-sqlite-ffi.md) for platform
+See [ADR-0005](doc/adr/0005-system-sqlite-ffi.md) for platform
 qualification status.
 
 To check the release dependency graph, compile, and smoke-test the
@@ -151,6 +150,15 @@ await efs.close();
 Diagnostics: `dart run tool/sqlite_probe.dart` (in `packages/efs`)
 reports the loaded SQLite build (version, source id, compile options)
 and exercises WAL mode and online backup.
+
+## Examples
+
+`example/main.dart` is the minimal quickstart. The `example/`
+directory also contains runnable, self-checking end-to-end programs
+for bare FS + KV + audit, managed snapshots and copy-on-write forks,
+and portable export/import; see
+[`example/README.md`](example/README.md) for the full list and run
+commands.
 
 ## Features
 
@@ -290,8 +298,9 @@ probe above. That is what lets a single compiled CLI executable be
 distributed alone. Core dependencies are minimal and each has a
 named use: `ffi` (system SQLite calls), `crypto` (SHA-256 digests
 for migration checksums and snapshot/export integrity), `path`
-(host paths only, never virtual-path resolution). The CLI adds
-`args` and `path`. See [ADR-0005](docs/adr/0005-system-sqlite-ffi.md)
+(host paths only, never virtual-path resolution), and `meta`
+(`@immutable` annotations for value-type equality contracts). The
+CLI adds `args` and `path`. See [ADR-0005](doc/adr/0005-system-sqlite-ffi.md)
 for platform qualification status.
 
 ### Non-negotiables
@@ -300,7 +309,7 @@ Atomicity by transaction · resolve-in-the-using-transaction ·
 bounded everything (windows, cursors, queues, quotas) · handles
 pin inodes · sealed-then-published snapshots · explicit durability
 · no host-path fallback. Violating one takes an ADR, not a silent
-edit — see `SPEC.md` invariants and `AGENTS.md` §4.
+edit — see `AGENTS.md` §4 and `ARCHITECTURE.md`.
 
 ## Status
 
@@ -323,22 +332,24 @@ currently exit 78 as planned stubs.
 - **Fixture-gated interop.** Upstream-SDK-dialect export and overlay
   flattening on import refuse until qualified against pinned
   upstream SDK fixtures.
-- **Pre-1.0 (0.1.1).** Minor versions may break Dart APIs;
+- **Pre-1.0 (0.1.2).** Minor versions may break Dart APIs;
   portable-format changes always ship migrations and fixtures.
   Performance claims are made only through the gated
-  `benchmarks/` harness, never assumed.
+  `benchmark/` harness, never assumed.
 
 ## Layout
 
 ```text
 packages/efs/        core SDK — lib/efs.dart is the public API
 packages/efs_cli/    efs CLI — bin/efs.dart trampoline, logic in lib/src/
-benchmarks/          performance harness (gated claims only)
+benchmark/           performance harness (gated claims only)
 integration/         cross-implementation and fault-injection suites
-docs/adr/            decision records
-docs/formats/        on-disk format documentation
-docs/security/       threat model
-SPEC.md  ARCHITECTURE.md  roadmap.md  AGENTS.md
+example/             minimal quickstart + self-checking examples
+doc/adr/             decision records
+doc/formats/         on-disk format documentation
+doc/protocol/        future TypeScript worker protocol
+doc/security/        threat model
+ARCHITECTURE.md  roadmap.md  AGENTS.md
 ```
 
 Inside the core package: `src/fs/` (paths + FS engine with handles

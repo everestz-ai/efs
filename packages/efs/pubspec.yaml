@@ -2,7 +2,7 @@ name: efs
 description: >-
   Embeddable filesystem and persistent agent state over SQLite, with KV
   store and tool-call audit for AI agents. Desktop: Linux, macOS, Windows.
-version: 0.1.1
+version: 0.1.2
 homepage: https://github.com/everestz-ai/efs
 repository: https://github.com/everestz-ai/efs
 resolution: workspace

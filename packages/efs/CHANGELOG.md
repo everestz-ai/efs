@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-19
+
+- Dart 3.14 modernization: strict analyzer/lint policy, public API
+  documentation, and value-type `@immutable` annotations via `meta`.
+  No API, storage-format, or behavior changes.
+
 ## 0.1.1 - 2026-12-15
 
 - Internal: project cleanup

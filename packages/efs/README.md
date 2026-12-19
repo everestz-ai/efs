@@ -46,7 +46,7 @@ See [Limitations](#limitations) below.
 | Storage | One SQLite workspace file (portable tables + managed `efs_*` extension tables, schema v2) |
 | Platforms | Desktop Tier 1: Linux x64/arm64, macOS arm64/x64, Windows x64 |
 | Runtime requirement | System SQLite 3.53.0+ (see below); Dart SDK `^3.14.0` |
-| Dependencies | `ffi`, `crypto`, `path` — each with a named use (see [Implementation](#implementation)) |
+| Dependencies | `ffi`, `crypto`, `path`, `meta` — each with a named use (see [Implementation](#implementation)) |
 | License | Apache-2.0 |
 
 Efs keeps the upstream filesystem table shapes as its portable
@@ -362,8 +362,10 @@ vendored copy — the loaded build is qualified at runtime, and
 source ID, and compile options and exercises WAL + online backup.
 Core dependencies are deliberately minimal: `ffi` (system SQLite
 calls), `crypto` (SHA-256 digests for migration checksums and
-snapshot/export integrity), and `path` (host paths for the database
-and repository locations only — never virtual-path resolution).
+snapshot/export integrity), `path` (host paths for the database
+and repository locations only — never virtual-path resolution),
+and `meta` (`@immutable` annotations for value-type equality
+contracts).
 
 ### Bare vs. managed mode
 
@@ -395,7 +397,7 @@ single-file format.
 - **Fixture-gated interop.** Upstream-SDK-dialect export and upstream
   overlay flattening on import are refused until their fixtures are
   qualified against the pinned upstream SDKs.
-- **Pre-1.0.** The package is at `0.1.1`; minor versions may break
+- **Pre-1.0.** The package is at `0.1.2`; minor versions may break
   Dart APIs, while portable-format changes always ship migrations
   and fixtures.
 

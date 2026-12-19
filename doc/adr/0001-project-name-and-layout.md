@@ -46,25 +46,29 @@ revisited when Phase 7 freezes the API; it is pinned by tests meanwhile.
   in members): `packages/efs`, `packages/efs_cli`.
 - `packages/efs_native`, `packages/efs_flutter`, `sdk/typescript/`, and
   `native/` are **not** created until Phases 10–11 (AGENTS.md §6).
-- Root `benchmarks/`, `integration_tests/{fixtures,interop,crash,mount}/`,
-  `docs/{protocol,formats,security}/`, `examples/` exist as documented
-  placeholders with phase gates; they gain executable content at their
-  phase.
-- SDK floor raised to Dart `^3.12.0` with Phase 1 (min + current stable
+- Root `benchmark/`, `integration/{fixtures,interop,crash,mount}/`,
+  `doc/{adr,protocol,formats,security}/`, and `example/` hold the
+  performance harness, cross-implementation and fault-injection suites,
+  design/format/security docs, and runnable examples. Later-phase
+  directories are added only when their phase lands.
+- SDK floor raised to Dart `^3.14.0` with Phase 1 (min + current stable
   in CI), as AGENTS.md §2 directed.
 
 ### 4. Dependencies trimmed to named uses (plan §13, AGENTS.md §7)
 
-- Core `efs`: `sqlite3` (engine), `crypto` (SHA-256: migration checksum
-  now, snapshot/export digests in Phase 8), `path` (host paths only).
+Current dependency set:
+
+- Core `efs`: `ffi` (direct system-SQLite bindings), `crypto`
+  (SHA-256: migration checksum, snapshot/export digests), `path`
+  (host paths only), `meta` (`@immutable` value-type annotations).
 - CLI `efs_cli`: `args`, `path`, `efs`.
 - Removed from the template candidate list: `freezed*`, `glob`,
   `path_provider`, `pigeon` (Phase 11 `efs_flutter` only), `uuid`
   (ids from `Random.secure`), `watcher`, `mason_logger`, `yaml`, `file`,
-  `collection`, `meta`, `sqlite_async` (benchmark candidate behind the
-  plan §15 selection gate — not a dependency until measured), `cli_util`
-  (add when the CLI first spawns a Dart subprocess), `very_good_analysis`
-  (single analysis policy is `lints/recommended`, as scaffolded).
+  `collection`, `sqlite_async` (benchmark candidate behind the plan §15
+  selection gate — not a dependency until measured), and `cli_util`
+  (add when the CLI first spawns a Dart subprocess). The shared
+  analysis policy is `very_good_analysis`.
 
 ### 5. Scaffold scope vs. phases
 

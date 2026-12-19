@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-19
+
+- Version bump to match `efs` 0.1.2 (lockstep versioning). Internal
+  lint/format modernization only; no CLI behavior changes.
+
 ## 0.1.1 - 2026-12-15
 
 - Version bump to match `efs` 0.1.1 (lockstep versioning). No CLI

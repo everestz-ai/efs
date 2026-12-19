@@ -49,6 +49,15 @@ Exit codes: 0 ok · 64 usage · 65 data · 66 missing · 70 internal ·
 73 create · 74 I/O · 75 busy · 77 permission · 78 unsupported ·
 130 interrupt. `cat`/`write` stream raw bytes and refuse `--json`.
 
+## Examples
+
+The repository's
+[`example/`](https://github.com/everestz-ai/efs/tree/master/example)
+directory contains runnable, self-checking programs for bare
+FS + KV + audit batches, managed snapshots and copy-on-write forks,
+and portable export/import. The minimal SDK quickstart lives in
+[`packages/efs/example/quickstart.dart`](https://github.com/everestz-ai/efs/blob/master/packages/efs/example/quickstart.dart).
+
 ## License
 
 Apache-2.0 (see `LICENSE`).
